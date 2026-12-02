@@ -477,34 +477,59 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
 
         <div className="sidebar-search-box">
           <Search size={16} className="search-icon-inside" />
-          <input type="text" placeholder="Search messages" className="sidebar-search-input" />
+          <input
+            type="text"
+            placeholder="Search messages"
+            className="sidebar-search-input"
+            value={searchQuery || ''}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
 
         {/* LinkedIn-styled Category Toggles Bar */}
         <div className="category-toggles-bar">
-          {['Focused', 'Connections', 'Jobs', 'Unread', 'InMail', 'Starred'].map(tab => (
+          {['Focused', 'Connections', 'Jobs', 'Unread'].map(tab => (
             <button 
               key={tab} 
               className={`category-toggle-chip ${activeTab === tab ? 'active' : ''}`}
               onClick={() => setActiveTab(tab)}
             >
               {tab}
-              {tab === 'Focused' && <ChevronDown size={12} style={{ marginLeft: '2px' }} />}
             </button>
           ))}
         </div>
 
         <div className="conversations-feed-list">
-          {conversations.length === 0 ? (
-            <div className="no-contacts-empty-state">
-              <Users size={36} style={{ opacity: 0.25 }} />
-              <h4>No conversations yet</h4>
-              <p>Messages only show up here once you&apos;re connected with someone. Find people to connect with first.</p>
-              <Link to={isEmployer ? '/find-candidates' : '/network'} className="btn-primary ios-pill find-contacts-btn">
-                <Users size={14} /> Find Contacts
-              </Link>
-            </div>
-          ) : conversations.map(partner => (
+          {(() => {
+            const q = (searchQuery || '').trim().toLowerCase();
+            const filteredConvs = conversations.filter((partner) => {
+              if (q && !(partner.full_name || '').toLowerCase().includes(q) && !(partner.headline || '').toLowerCase().includes(q)) {
+                return false;
+              }
+              if (activeTab === 'Connections') return partner.role !== 'employer';
+              if (activeTab === 'Jobs') return partner.role === 'employer';
+              if (activeTab === 'Unread') return (partner.unreadCount || 0) > 0 || partner.hasUnread;
+              return true;
+            });
+            if (filteredConvs.length === 0) {
+              return (
+                <div className="no-contacts-empty-state">
+                  <Users size={36} style={{ opacity: 0.25 }} />
+                  <h4>{conversations.length === 0 ? 'No conversations yet' : `No ${activeTab.toLowerCase()} conversations`}</h4>
+                  <p>
+                    {conversations.length === 0
+                      ? "Messages only show up here once you're connected with someone. Find people to connect with first."
+                      : `No messages match the "${activeTab}" filter right now.`}
+                  </p>
+                  {conversations.length === 0 && (
+                    <Link to={isEmployer ? '/find-candidates' : '/network'} className="btn-primary ios-pill find-contacts-btn">
+                      <Users size={14} /> Find Contacts
+                    </Link>
+                  )}
+                </div>
+              );
+            }
+            return filteredConvs.map(partner => (
             <div
               key={partner.id}
               className={`conversation-partner-item ${selectedRecipient?.id === partner.id ? 'active' : ''}`}
@@ -528,7 +553,8 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
                 </p>
               </div>
             </div>
-          ))}
+            ));
+          })()}
         </div>
       </div>
 
@@ -849,11 +875,10 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
         }
         .category-toggles-bar {
           display: flex;
+          flex-wrap: wrap;
           gap: 0.35rem;
-          overflow-x: auto;
           padding: 0.75rem 1.25rem;
           border-bottom: 1px solid var(--c-line-1, #f1f5f9);
-          scrollbar-width: none;
         }
         .category-toggles-bar::-webkit-scrollbar {
           display: none;

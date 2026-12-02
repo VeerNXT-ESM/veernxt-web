@@ -13,6 +13,7 @@ const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // Phone-width navigation drawer (the horizontal nav links are hidden < 768px)
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const [pointsInfoOpen, setPointsInfoOpen] = useState(false);
   const { isEmployer, fullName, avatarUrl, profilingCompleted, pointsBalance } = useAccountSummary();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -90,10 +91,53 @@ const Header = () => {
           })}
 
           {!isEmployer && pointsBalance != null && (
-            <Link to="/rewards" className="points-pill" title="VeerNXT Points — Rewards Center">
-              <Trophy size={14} />
-              <span>{pointsBalance.toLocaleString()}</span>
-            </Link>
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="points-pill"
+                onClick={() => setPointsInfoOpen((v) => !v)}
+                title="How VeerNXT Points are earned"
+                style={{ border: 'none', cursor: 'pointer' }}
+              >
+                <Trophy size={14} />
+                <span>{pointsBalance.toLocaleString()}</span>
+              </button>
+              {pointsInfoOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    width: '270px',
+                    background: 'var(--c-bg-0, #fff)',
+                    border: '1px solid var(--c-line-3, #cbd5e1)',
+                    borderRadius: '12px',
+                    padding: '0.85rem 1rem',
+                    boxShadow: '0 10px 28px rgba(0,0,0,0.14)',
+                    zIndex: 1200,
+                    fontSize: '0.78rem',
+                    color: 'var(--c-ink-2, #334155)',
+                  }}
+                >
+                  <strong style={{ display: 'block', fontSize: '0.84rem', color: 'var(--c-ink-1, #0f172a)', marginBottom: '0.4rem' }}>
+                    How VeerNXT Points Work
+                  </strong>
+                  <ul style={{ margin: '0 0 0.6rem', paddingLeft: '1.1rem', lineHeight: 1.55 }}>
+                    <li><strong>+100 pts</strong> — Complete Career Profiling (once)</li>
+                    <li><strong>+100 pts</strong> — Build your ATS Resume (once)</li>
+                    <li><strong>+20 pts</strong> — Open a new Study Guide / Resource</li>
+                    <li><strong>+30 pts</strong> — Complete a Quiz (<strong>+20 bonus</strong> at 80%+)</li>
+                  </ul>
+                  <Link
+                    to="/rewards"
+                    onClick={() => setPointsInfoOpen(false)}
+                    style={{ display: 'inline-block', fontWeight: 700, color: 'var(--ios-olive, #4b6b32)', textDecoration: 'none' }}
+                  >
+                    Open Rewards Center →
+                  </Link>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Theme Mode Toggle (moves into the drawer on phones) */}

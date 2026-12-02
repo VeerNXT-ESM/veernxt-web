@@ -66,17 +66,18 @@ export const CAPF_FORCES = [
     "summary": "Service, Security & Brotherhood \u2014 Guarding open borders with Nepal and Bhutan with specialized Intelligence and Civic Action outreach.",
     "badge": "7 Branches",
     "branchesCount": 7
-  },
-  {
-    "key": "INDIAN COAST GUARD (ICG) \u2014 SAILORS (ENROLLED PERSONNEL)",
-    "code": "ICG",
-    "shortName": "Indian Coast Guard",
-    "fullName": "Indian Coast Guard (ICG)",
-    "summary": "Vayam Rakshamah \u2014 Maritime armed force protecting India\u2019s 7,516 km coastline, Exclusive Economic Zone (EEZ), and coastal security.",
-    "badge": "3 Branches",
-    "branchesCount": 3
   }
 ];
+
+export const ICG_FORCE = {
+  "key": "INDIAN COAST GUARD (ICG) — SAILORS (ENROLLED PERSONNEL)",
+  "code": "ICG",
+  "shortName": "Indian Coast Guard",
+  "fullName": "Indian Coast Guard (ICG)",
+  "summary": "Vayam Rakshamah — Independent Armed Force under the Ministry of Defence protecting India’s 7,516 km coastline, Exclusive Economic Zone (EEZ), and maritime security.",
+  "badge": "3 Branches",
+  "branchesCount": 3
+};
 
 export const CAPF_HIERARCHY = {
   "ASSAM RIFLES (AR)": {
@@ -570,7 +571,7 @@ export function resolveForceKey(forceIdentifier) {
     }
   }
   
-  for (const f of CAPF_FORCES) {
+  for (const f of [...CAPF_FORCES, ICG_FORCE]) {
     if (
       (f.key && f.key.toLowerCase() === target) ||
       (f.code && f.code.toLowerCase() === target) ||

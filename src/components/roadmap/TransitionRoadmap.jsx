@@ -147,7 +147,7 @@ const STAGES = [
       'Achieve 85%+ accuracy in Reasoning and Verbal ability',
     ],
     actionType: 'link',
-    actionUrl: '/quiz',
+    actionUrl: '/pyq-center',
     actionLabel: 'Start Topic Practice Drills',
   },
   {
@@ -190,7 +190,7 @@ const STAGES = [
       'Clear sectional cutoffs in 3 consecutive mock exams',
     ],
     actionType: 'link',
-    actionUrl: '/quiz',
+    actionUrl: '/quiz-center',
     actionLabel: 'Take Full-Length Mock Test',
   },
   {
@@ -329,7 +329,22 @@ export const TransitionRoadmap = ({
   onNavigateToJobs,
   onNavigateToExams,
 }) => {
-  const [activeStageIndex, setActiveStageIndex] = useState(0);
+  const [activeStageIndex, setActiveStageIndex] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('veernxt_roadmap_stage');
+      const idx = saved != null ? parseInt(saved, 10) : 0;
+      return Number.isFinite(idx) && idx >= 0 && idx < STAGES.length ? idx : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const setStageAndSave = (idxOrFn) => {
+    setActiveStageIndex((prev) => {
+      const next = typeof idxOrFn === 'function' ? idxOrFn(prev) : idxOrFn;
+      try { sessionStorage.setItem('veernxt_roadmap_stage', String(next)); } catch {}
+      return next;
+    });
+  };
   const [completedItems, setCompletedItems] = useState({});
 
   const currentStage = STAGES[activeStageIndex];
@@ -545,7 +560,11 @@ export const TransitionRoadmap = ({
 
               <div className="tr-action-buttons">
                 {currentStage.actionType === 'link' ? (
-                  <Link to={currentStage.actionUrl} className="tr-btn-primary">
+                  <Link
+                    to={currentStage.actionUrl}
+                    state={{ from: typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/profiling/results' }}
+                    className="tr-btn-primary"
+                  >
                     {currentStage.actionLabel} <ArrowRight size={15} />
                   </Link>
                 ) : (
@@ -562,7 +581,7 @@ export const TransitionRoadmap = ({
                   <button
                     type="button"
                     className="tr-btn-secondary"
-                    onClick={() => setActiveStageIndex((prev) => prev + 1)}
+                    onClick={() => setStageAndSave((prev) => prev + 1)}
                   >
                     Next: Stage {activeStageIndex + 2} ({STAGES[activeStageIndex + 1].name})
                     <ChevronRight size={14} />

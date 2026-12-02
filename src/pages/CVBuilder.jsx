@@ -131,54 +131,120 @@ const CVBuilder = () => {
         return;
       }
 
-      const { data: userProfile } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('id', session.user.id)
-        .maybeSingle();
+      const [{ data: userProfile }, { data: psProfile }] = await Promise.all([
+        supabase
+          .from('user_profiles')
+          .select('*')
+          .eq('id', session.user.id)
+          .maybeSingle(),
+        supabase
+          .from('ps_candidate_profiles')
+          .select('*')
+          .eq('user_id', session.user.id)
+          .maybeSingle(),
+      ]);
+
+      // Restore user's saved CV edits if present
+      let savedDraft = null;
+      try {
+        const rawDraft = localStorage.getItem(`veernxt_cv_draft_${session.user.id}`);
+        if (rawDraft) savedDraft = JSON.parse(rawDraft);
+      } catch { /* ignore */ }
 
       if (userProfile) {
         setProfile(userProfile);
-        setPersonalDetails({
+        const raw = userProfile.raw_profile_data || {};
+        setPersonalDetails(savedDraft?.personalDetails || {
           fullName: userProfile.full_name || '',
           email: userProfile.email || '',
-          phone: userProfile.raw_profile_data?.phone || userProfile.email?.split('@')[0] || '',
-          linkedin: '',
-          city: userProfile.raw_profile_data?.district || '',
-          state: userProfile.preferred_states?.[0] || '',
+          phone: raw.phone || raw.mobile || userProfile.email?.split('@')[0] || '',
+          linkedin: raw.linkedin || '',
+          city: raw.district || '',
+          state: userProfile.preferred_states?.[0] || raw.stateOfDomicile || '',
           summary: generateDefaultSummary(userProfile)
         });
 
-        setServiceHistory({
-          branch: userProfile.service_branch || '',
-          rank: userProfile.rank || '',
-          regiment: userProfile.regiment || '',
-          trade: userProfile.trade || '',
-          years: userProfile.years_of_service || '',
-          discharge: userProfile.discharge_type || '',
+        setServiceHistory(savedDraft?.serviceHistory || {
+          branch: psProfile?.service || userProfile.service_branch || '',
+          rank: psProfile?.rank || raw.rank || userProfile.rank || '',
+          regiment: psProfile?.branch || userProfile.regiment || raw.armCorpsTrade || '',
+          trade: psProfile?.trade || userProfile.trade || raw.roleAppointment || '',
+          years: psProfile?.service_years || userProfile.years_of_service || '',
+          discharge: userProfile.discharge_type || raw.characterOnDischarge || '',
           medals: userProfile.medals || ''
         });
 
         let parsedSkills = [];
-        if (Array.isArray(userProfile.skills)) {
-          parsedSkills = userProfile.skills;
-        } else if (typeof userProfile.skills === 'string') {
-          parsedSkills = userProfile.skills.split(',').map(s => s.trim()).filter(Boolean);
-        } else if (userProfile.skills) {
-          try {
-            const parsed = JSON.parse(userProfile.skills);
-            if (Array.isArray(parsed)) {
-              parsedSkills = parsed;
+        if (Array.isArray(savedDraft?.skills) && savedDraft.skills.length > 0) {
+          parsedSkills = savedDraft.skills;
+        } else {
+          if (Array.isArray(userProfile.skills)) {
+            parsedSkills = userProfile.skills;
+          } else if (typeof userProfile.skills === 'string') {
+            parsedSkills = userProfile.skills.split(',').map(s => s.trim()).filter(Boolean);
+          } else if (userProfile.skills) {
+            try {
+              const parsed = JSON.parse(userProfile.skills);
+              if (Array.isArray(parsed)) parsedSkills = parsed;
+            } catch {
+              parsedSkills = [String(userProfile.skills)];
             }
-          } catch (e) {
-            parsedSkills = [String(userProfile.skills)];
+          }
+          if (Array.isArray(raw.specificSkills)) {
+            parsedSkills = [...new Set([...parsedSkills, ...raw.specificSkills])];
+          }
+          if (Array.isArray(psProfile?.skills)) {
+            parsedSkills = [...new Set([...parsedSkills, ...psProfile.skills])];
+          }
+          if (Array.isArray(psProfile?.duties)) {
+            const dutyLabels = psProfile.duties.map((d) => String(d).split('|')[1] || d).filter(Boolean);
+            parsedSkills = [...new Set([...parsedSkills, ...dutyLabels])];
           }
         }
-        
         if (parsedSkills.length === 0) {
           parsedSkills = ['Tactical Security', 'Operations Leadership', 'Logistics Management'];
         }
         setSkills(parsedSkills);
+
+        if (Array.isArray(savedDraft?.experience) && savedDraft.experience.length > 0) {
+          setExperience(savedDraft.experience);
+        } else if (psProfile?.other_preferences || raw.roleAppointment) {
+          setExperience([{
+            title: psProfile?.trade || raw.roleAppointment || 'Operations Manager / Supervisor',
+            org: `${psProfile?.service || userProfile.service_branch || 'Indian Armed Forces'} — ${psProfile?.branch || raw.armCorpsTrade || 'Operational Base'}`,
+            location: raw.stateOfDomicile || 'India',
+            start: 'Service Tenure',
+            end: 'Present',
+            bullets: psProfile?.other_preferences || 'Led operations, coordinated tactical teams, and maintained strict safety and readiness standards.',
+          }]);
+        }
+
+        if (Array.isArray(savedDraft?.education) && savedDraft.education.length > 0) {
+          setEducation(savedDraft.education);
+        } else if (raw.highestQualification) {
+          setEducation([{
+            degree: raw.highestQualification,
+            school: raw.completedDuringService ? 'Completed During Service' : 'Recognized Board / University',
+            year: 'Completed',
+            score: 'Verified',
+          }]);
+        }
+
+        if (Array.isArray(savedDraft?.certifications) && savedDraft.certifications.length > 0) {
+          setCertifications(savedDraft.certifications);
+        } else {
+          const certs = [];
+          if (Array.isArray(psProfile?.civil_licences)) {
+            psProfile.civil_licences.forEach((c) => certs.push({ name: c, issuer: 'Civil / Service Qualification' }));
+          }
+          if (Array.isArray(raw.militaryCourses)) {
+            raw.militaryCourses.forEach((c) => certs.push({ name: c, issuer: 'Armed Forces Course' }));
+          }
+          if (raw.nccCertification && raw.nccCertification !== 'None') {
+            certs.push({ name: `NCC ${raw.nccCertification}`, issuer: 'National Cadet Corps' });
+          }
+          if (certs.length > 0) setCertifications(certs);
+        }
       }
       setLoading(false);
       
@@ -189,6 +255,17 @@ const CVBuilder = () => {
 
     fetchProfile();
   }, [navigate]);
+
+  // Auto-save CV edits locally per user so changes are never lost on refresh
+  useEffect(() => {
+    if (!profile?.id) return;
+    try {
+      localStorage.setItem(
+        `veernxt_cv_draft_${profile.id}`,
+        JSON.stringify({ personalDetails, serviceHistory, skills, experience, education, certifications })
+      );
+    } catch { /* ignore */ }
+  }, [profile?.id, personalDetails, serviceHistory, skills, experience, education, certifications]);
 
   const updateTooltipPosition = () => {
     const step = tourSteps[currentStep];
@@ -708,6 +785,20 @@ const CVBuilder = () => {
                         ))}
                       </div>
                     </div>
+
+                    {certifications.length > 0 && (
+                      <div>
+                        <h2 style={{ ...sectionTitleStyle, color: accentColor }}>Certifications & Licences</h2>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                          {certifications.map((cert, idx) => (
+                            <div key={idx}>
+                              <h4 style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--c-ink-1, #1e293b)', margin: 0 }}>{cert.name}</h4>
+                              <p style={{ fontSize: '0.76rem', color: 'var(--c-ink-4, #64748b)', margin: '0.1rem 0 0' }}>{cert.issuer}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </>
@@ -1175,7 +1266,7 @@ const CVBuilder = () => {
         @media print {
           @page {
             size: A4;
-            margin: 0;
+            margin: 1.2cm;
           }
           body {
             background: var(--c-bg-0, white);
@@ -1206,7 +1297,11 @@ const CVBuilder = () => {
             width: 100% !important;
             height: auto !important;
             min-height: 0 !important;
-            padding: 1.5cm !important;
+            padding: 0 !important;
+            overflow: visible !important;
+          }
+          .cv-paper-sheet > div {
+            break-inside: avoid;
           }
         }
       `}} />

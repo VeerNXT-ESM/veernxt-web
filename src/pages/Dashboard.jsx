@@ -778,11 +778,11 @@ const Dashboard = () => {
             </div>
             <div className="category-grid">
               {[
-                { id: 'study-guides', title: 'Study Guides', icon: 'S10_study_guide.png', desc: 'Guides & précis' },
-                { id: 'pyq', title: 'PYQ Center', icon: 'S09_learning_center.png', desc: 'Practice previous year papers' },
-                { id: 'quiz', title: 'Quiz Center', icon: 'S11_mock_test.png', desc: 'Coming soon' }
+                { id: 'study-guides', title: 'Study Guides', icon: 'S10_study_guide.png', desc: 'Guides & précis', path: '/learning-center' },
+                { id: 'pyq', title: 'PYQ Center', icon: 'S09_learning_center.png', desc: 'Practice previous year papers', path: '/pyq-center' },
+                { id: 'quiz', title: 'Quiz Center', icon: 'S11_mock_test.png', desc: 'Timed mock tests & drills', path: '/quiz-center' }
               ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => navigate('/learning-center')}>
+                <div key={cat.id} className="category-card" onClick={() => navigate(cat.path)}>
                   <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
                   <div className="category-card-content">
                     <h3>{cat.title}</h3>
@@ -801,14 +801,11 @@ const Dashboard = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
                   <h2>Top 10 Exam Recommendations</h2>
                   <span className="rec-badge-pill">
-                    <Sparkles size={13} /> AI Matched
+                    <Sparkles size={13} /> Matched for You
                   </span>
                 </div>
                 <p>Personalised exam recommendations based on your preferences, qualifications, and active vacancies</p>
               </div>
-              <Link to="/learning-center" className="rec-explore-lc-badge">
-                <Compass size={14} /> Open Learning Center <ArrowRight size={13} />
-              </Link>
             </div>
 
             {/* Informational Guidance Callout */}
@@ -822,17 +819,7 @@ const Dashboard = () => {
                   <p>
                     These <strong>top 10 recommendations</strong> are ranked dynamically based on your military background, educational qualification, preferred states, and current Ex-Servicemen (ESM) vacancy quotas.
                   </p>
-                  <p className="guidance-secondary-note">
-                    <strong>Want to prepare for other exams?</strong> You can explore and prepare for any other examinations (SSC, Banking, Railways, State PSCs, and Defence) directly from our <Link to="/learning-center" className="guidance-inline-link">Learning Center <ArrowRight size={11} /></Link>.
-                  </p>
                 </div>
-              </div>
-              <div className="guidance-card-action">
-                <Link to="/learning-center" className="btn-guidance-lc">
-                  <Compass size={15} />
-                  <span>Explore All Exams</span>
-                  <ArrowRight size={14} />
-                </Link>
               </div>
             </div>
 
@@ -851,6 +838,7 @@ const Dashboard = () => {
                         label={rec.exam_name}
                         conductingBodyName={examThumbnails[rec.exam_id]?.conductingBody}
                         thumbnailSubject={examThumbnails[rec.exam_id]?.thumbnailSubject}
+                        categoryName={rec.category || rec.career_track}
                         size="sm"
                       />
                       <div className="rec-info">
@@ -874,18 +862,6 @@ const Dashboard = () => {
                       <ArrowRight size={16} color="var(--ios-olive)" />
                     </Link>
                   ))}
-                </div>
-
-                <div className="recommendations-footer-cta">
-                  <div>
-                    <span className="footer-cta-title">Looking for an exam not listed in your top 10?</span>
-                    <p className="footer-cta-sub">
-                      Discover syllabi, free study materials, and mock roadmaps for 100+ government and PSU exams in our Learning Center.
-                    </p>
-                  </div>
-                  <Link to="/learning-center" className="btn-primary ios-pill" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1.25rem' }}>
-                    <Compass size={16} /> Open Learning Center <ArrowRight size={15} />
-                  </Link>
                 </div>
               </>
             ) : (

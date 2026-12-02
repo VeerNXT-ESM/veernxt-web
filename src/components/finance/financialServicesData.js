@@ -1,6 +1,6 @@
 /**
  * VeerNXT Financial Services Suite Data
- * Ripped from Complete Suite of Services and enriched for Indian Armed Forces, Veterans, and Agniveers.
+ * Ripped from Complete Suite of Services and enriched for Indian Armed Forces, Veterans, and Veterans.
  * All brand references are strictly VeerNXT.
  */
 
@@ -22,9 +22,9 @@ export const FINANCIAL_SERVICES_SUITE = [
         'Whether your current horizon targets aggressive equity compounding, fixed-yield capital preservation, or tax-saving ELSS paths, we help you eliminate psychological biases. Gain access to institutional-grade fund evaluation parameters, clean portfolio diversification metrics, and fully transparent portfolio tracking.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
-          'Military personnel often experience predictable salary increments and lump-sum payouts (such as Seva Nidhi for Agniveers or retirement gratuities for veterans). We structure automated SIPs and STPs that sync seamlessly with Defense Salary Accounts (DSP), ensuring your capital grows even while you are deployed in zero-connectivity forward areas.'
+          'Military personnel often experience predictable salary increments and lump-sum payouts (such as Seva Nidhi for Veterans or retirement gratuities for veterans). We structure automated SIPs and STPs that sync seamlessly with Defense Salary Accounts (DSP), ensuring your capital grows even while you are deployed in zero-connectivity forward areas.'
       },
       categories: [
         {
@@ -108,7 +108,7 @@ export const FINANCIAL_SERVICES_SUITE = [
         'Our platform combines transparent, competitive brokerage pricing with curated stock baskets and macroeconomic reports. Whether you are building a long-term dividend portfolio or tactically hedging existing holdings, our advisory desk supports every execution.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
           'Transitioning out of uniform often opens up time to actively manage personal portfolios. We provide specialized training on risk-reward discipline and portfolio defense, ensuring veterans do not risk hard-earned retirement corpora in speculative derivatives.'
       },
@@ -189,9 +189,9 @@ export const FINANCIAL_SERVICES_SUITE = [
         'We screen corporate issuers rigorously on CRISIL, ICRA, and CARE credit ratings (strictly AAA and AA+), allowing you to earn up to 1.5% to 2.5% higher annual interest than conventional PSU bank savings or standard deposit rates without compromising solvency.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
-          'When Agniveers receive their lump-sum Seva Nidhi package or veterans receive retirement gratuities, preserving the core corpus is the #1 priority. Curated high-yield FDs allow you to lock in guaranteed monthly or quarterly payouts while planning long-term career moves.'
+          'When Veterans receive their lump-sum Seva Nidhi package or veterans receive retirement gratuities, preserving the core corpus is the #1 priority. Curated high-yield FDs allow you to lock in guaranteed monthly or quarterly payouts while planning long-term career moves.'
       },
       categories: [
         {
@@ -270,7 +270,7 @@ export const FINANCIAL_SERVICES_SUITE = [
         'Unlike volatile equity instruments, bonds provide fixed coupon payments at regular intervals and return your face value at maturity. For retirees and conservative investors, building a laddered bond portfolio ensures a predictable cash flow stream that outlasts market downturns.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
           'Veterans looking for a permanent, sovereign-guaranteed monthly income stream beyond their military pension can lock in long-term G-Sec yields (up to 20–30 year tenures), creating a financial legacy that is 100% immune to stock market crashes.'
       },
@@ -351,7 +351,7 @@ export const FINANCIAL_SERVICES_SUITE = [
         'We help you deploy overseas allowances and foreign earnings into Indian high-growth mutual funds, tax-exempt NRE fixed deposits, and real estate opportunities while ensuring seamless repatriation and full tax treaty compliance (DTAA).'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
           'Indian defense personnel serving in UN Peacekeeping forces or naval overseas missions earn significant allowances in USD/foreign currency. We structure NRE accounts and tax-free repatriation pathways so your earnings compound in India without double taxation.'
       },
@@ -432,9 +432,9 @@ export const FINANCIAL_SERVICES_SUITE = [
         'VeerNXT helps you lock in personal pure Term Insurance policies at young age premiums. With up to ₹1 Crore to ₹3 Crore coverage at affordable annual premiums, your family receives an immediate, tax-free lump sum to clear liabilities and maintain their standard of living in case of any unforeseen event.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
-          'When Agniveers complete their 4-year tenure or short-service commissioned officers transition to civilian life, service group insurance ends immediately. Locking in a civilian term life policy while young ensures low premiums for the next 30 to 40 years without defense-service occupational loadings.'
+          'When service personnel and short-service commissioned officers transition to civilian life, service group insurance ends or reduces significantly. Locking in a civilian term life policy while young ensures low premiums for the next 30 to 40 years without defense-service occupational loadings.'
       },
       categories: [
         {
@@ -513,7 +513,7 @@ export const FINANCIAL_SERVICES_SUITE = [
         'VeerNXT designs robust Family Floater plans and low-cost Super Top-Up policies that work alongside your existing military healthcare benefits, giving your family zero-compromise access to private medical infrastructure without paying out-of-pocket.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
           'ECHS is an excellent safety net, but emergency admissions in Tier-1 private super-specialty hospitals often require immediate cashless approvals or bridge coverage. A Super Top-Up policy costs a fraction of a regular health plan and provides ₹20 Lakh to ₹50 Lakh additional protection.'
       },
@@ -594,7 +594,7 @@ export const FINANCIAL_SERVICES_SUITE = [
         'VeerNXT’s Education Planning framework replaces guesswork with mathematical precision. We calculate the exact future corpus required for your child’s target graduation year and build a dedicated, multi-asset portfolio that automatically reduces risk as the admission year approaches.'
       ],
       defenseRelevance: {
-        title: 'Why This Matters for Veterans & Agniveers',
+        title: 'Why This Matters for Veterans',
         content:
           'Armed forces families often aspire for premier higher education for their children. While scholarships and defense seats provide entry advantages, tuition and living expenses require a rock-solid investment corpus. We ensure your child graduate debt-free.'
       },

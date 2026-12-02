@@ -253,29 +253,54 @@ function summariseSkillGaps(rejected, userQualification) {
   return gaps.sort((a, b) => b.blockedCount - a.blockedCount).slice(0, 3);
 }
 
+function matchesPreferredTrack(exam, preferredTracks = []) {
+  if (!Array.isArray(preferredTracks) || preferredTracks.length === 0) return true;
+  if (preferredTracks.includes(exam.career_track)) return true;
+  const hay = `${exam.exam_name || ''} ${exam.conducting_body || ''} ${exam.category || ''}`.toLowerCase();
+  if (preferredTracks.includes('JUDICIARY') && /judic|court|civil judge|magistrate/.test(hay)) return true;
+  if (preferredTracks.includes('METRO') && /metro|dmrc|bmrc|cmrl|kmrl|nmrc/.test(hay)) return true;
+  if (preferredTracks.includes('OTHER_GOVT') && exam.career_track === 'STATE_GOVT') return true;
+  return false;
+}
+
 function diversify(scored, topN, capPerTrack, preferredTracks = []) {
   const out = [];
   const trackCounts = {};
-  // Secondary: cap state-level vs central-level so results are balanced.
-  // Allow at most ceil(topN * 0.7) from either level so neither dominates.
   const levelCap = Math.ceil(topN * 0.7);
   const levelCounts = {};
+  const hasPrefs = Array.isArray(preferredTracks) && preferredTracks.length > 0;
 
-  for (const row of scored) {
-    const t = row.exam.career_track;
-    const lvl = row.exam.level || 'central';
-    // If track is in candidate's preferred tracks, allow higher cap
-    const isPreferred = Array.isArray(preferredTracks) && preferredTracks.includes(t);
-    const effectiveCap = isPreferred ? Math.max(capPerTrack, Math.min(topN - 2, 6)) : capPerTrack;
-
-    if ((trackCounts[t] || 0) >= effectiveCap) continue;
-    if ((levelCounts[lvl] || 0) >= levelCap) continue;
-    out.push(row);
-    trackCounts[t] = (trackCounts[t] || 0) + 1;
-    levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
-    if (out.length >= topN) break;
+  // Pass 1: Prioritize exams matching the candidate's selected career tracks
+  if (hasPrefs) {
+    for (const row of scored) {
+      if (!matchesPreferredTrack(row.exam, preferredTracks)) continue;
+      const t = row.exam.career_track;
+      const lvl = row.exam.level || 'central';
+      if ((levelCounts[lvl] || 0) >= Math.max(levelCap, topN - 1)) continue;
+      out.push(row);
+      trackCounts[t] = (trackCounts[t] || 0) + 1;
+      levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
+      if (out.length >= topN) break;
+    }
   }
-  // Fill any remaining slots without level/track constraints
+
+  // Pass 2: Fill remaining slots from other eligible exams if preferred tracks had < topN
+  if (out.length < topN) {
+    const chosen = new Set(out.map(r => r.exam.exam_id));
+    for (const row of scored) {
+      if (chosen.has(row.exam.exam_id)) continue;
+      const t = row.exam.career_track;
+      const lvl = row.exam.level || 'central';
+      if ((trackCounts[t] || 0) >= capPerTrack) continue;
+      if ((levelCounts[lvl] || 0) >= levelCap) continue;
+      out.push(row);
+      trackCounts[t] = (trackCounts[t] || 0) + 1;
+      levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
+      if (out.length >= topN) break;
+    }
+  }
+
+  // Pass 3: Fill any still-remaining slots without level/track constraints
   if (out.length < topN) {
     const chosen = new Set(out.map(r => r.exam.exam_id));
     for (const row of scored) {
@@ -375,14 +400,13 @@ export default async function handler(req, res) {
       return { exam, score, breakdown };
     });
 
-    // 3. Rank with preference-priority tie-breaking
+    // 3. Rank with preference-priority ordering
     scored.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      const bPref = priorityTracks.includes(b.exam.career_track);
-      const aPref = priorityTracks.includes(a.exam.career_track);
+      const bPref = matchesPreferredTrack(b.exam, priorityTracks);
+      const aPref = matchesPreferredTrack(a.exam, priorityTracks);
       if (bPref && !aPref) return 1;
       if (aPref && !bPref) return -1;
-      return 0;
+      return b.score - a.score;
     });
 
     // Calculate overall readiness (Veer Score) as average of top 3 matches

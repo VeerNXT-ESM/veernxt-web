@@ -6,10 +6,12 @@ import { STATE_DISTRICTS } from '../lib/districts';
 import designationsData from '../data/designations.json';
 import {
   CAPF_FORCES,
+  ICG_FORCE,
   getCapfBranches,
   getCapfTrades,
   getCapfBranchCategory,
 } from '../data/capfHierarchy';
+import { RANK_OPTIONS } from '../lib/militaryTaxonomy';
 import GuidedStep from '../components/ui/GuidedStep';
 import Select from '../components/ui/Select';
 import Button from '../components/ui/Button';
@@ -80,8 +82,8 @@ const TRI_SERVICE_SKILLS = [
 const CAREER_TRACK_OPTIONS = [
   { value: 'POLICE_CAPF', label: 'Police & CAPF' },
   { value: 'SSC', label: 'Staff Selection Commission (SSC)' },
-  { value: 'BANKING', label: 'Banking & Financial Institutions' },
-  { value: 'RAILWAYS', label: 'Indian Railways' },
+  { value: 'BANKING', label: 'Banking and Finance' },
+  { value: 'RAILWAYS', label: 'Railways' },
   { value: 'CIVIL_SERVICES', label: 'Civil Services & State PSC' },
   { value: 'DEFENCE', label: 'Defence & Security Forces' },
   { value: 'PSU', label: 'Public Sector Undertakings (PSU)' },
@@ -90,6 +92,9 @@ const CAREER_TRACK_OPTIONS = [
   { value: 'NURSING', label: 'Healthcare & Medical' },
   { value: 'GROUP_C', label: 'State Govt Services (Group C & D)' },
   { value: 'AGRICULTURE', label: 'Agriculture & Forest Services' },
+  { value: 'JUDICIARY', label: 'Judiciary' },
+  { value: 'METRO', label: 'Metro' },
+  { value: 'OTHER_GOVT', label: 'Other Government Exams' },
   { value: 'PRIVATE', label: 'Corporate & Private Sector' },
   { value: 'ENTREPRENEURSHIP', label: 'Business & Entrepreneurship' },
 ];
@@ -135,8 +140,9 @@ const Profiling = () => {
     maritalStatus: '',
     email: '',
     mobile: '',
-    servicePhase: 'Agniveer',
+    servicePhase: 'Ex-Servicemen (ESM)',
     serviceBranch: '',
+    rank: '',
     capfForce: '',
     armCorpsTrade: '',
     roleAppointment: '',
@@ -459,12 +465,21 @@ const Profiling = () => {
 
       case 9: {
         const isParamilitaryPhase = d.servicePhase === 'Paramilitary / CAPF';
+        const isEsmPhase = d.servicePhase === 'Ex-Servicemen (ESM)';
         const branchOptions = isParamilitaryPhase
           ? CAPF_FORCES.map(f => ({ value: f.fullName, label: f.fullName }))
-          : ['Indian Army', 'Indian Navy', 'Indian Air Force'].map(s => ({ value: s, label: s }));
+          : isEsmPhase
+            ? ['Indian Army', 'Indian Navy', 'Indian Air Force', ICG_FORCE.fullName].map(s => ({ value: s, label: s }))
+            : ['Indian Army', 'Indian Navy', 'Indian Air Force'].map(s => ({ value: s, label: s }));
         const selForce = isParamilitaryPhase
           ? CAPF_FORCES.find(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch)
-          : null;
+          : d.serviceBranch === ICG_FORCE.fullName
+            ? ICG_FORCE
+            : null;
+        const icgRanks = ['Navik (General Duty)', 'Navik (Domestic Branch)', 'Yantrik', 'Uttam Navik', 'Pradhan Navik', 'Adhikari', 'Uttam Adhikari', 'Pradhan Adhikari', 'Assistant Commandant', 'Deputy Commandant', 'Commandant'];
+        const esmRankList = d.serviceBranch === ICG_FORCE.fullName
+          ? icgRanks
+          : (RANK_OPTIONS[d.serviceBranch] || []).filter((r) => !/agniveer/i.test(r));
 
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -507,12 +522,36 @@ const Profiling = () => {
                 </div>
               )}
             </div>
+            {isEsmPhase && (
+              <div>
+                <p style={{ margin: '0 0 0.5rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Rank Held (Ex-Serviceman)</p>
+                {esmRankList.length > 0 ? (
+                  <Select
+                    name="rank"
+                    value={d.rank}
+                    onChange={handleChange}
+                    searchable
+                    placeholder="Select your rank at release…"
+                    options={esmRankList.map((r) => ({ value: r, label: r }))}
+                  />
+                ) : (
+                  <input
+                    className="vx-field"
+                    type="text"
+                    name="rank"
+                    value={d.rank}
+                    onChange={handleChange}
+                    placeholder="Enter your rank at release (e.g. Havildar, Petty Officer, Sergeant)"
+                  />
+                )}
+              </div>
+            )}
           </div>
         );
       }
 
       case 10: {
-        const isParamilitary = d.servicePhase === 'Paramilitary / CAPF' || CAPF_FORCES.some(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch);
+        const isParamilitary = d.servicePhase === 'Paramilitary / CAPF' || d.serviceBranch === ICG_FORCE.fullName || CAPF_FORCES.some(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch);
         let availableArms = d.serviceBranch
           ? [...new Set(designationsData.designations.filter(x => x.service === d.serviceBranch).map(x => x.arm_corps))]
           : [];
@@ -533,7 +572,7 @@ const Profiling = () => {
       }
 
       case 11: {
-        const isParamilitary = d.servicePhase === 'Paramilitary / CAPF' || CAPF_FORCES.some(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch);
+        const isParamilitary = d.servicePhase === 'Paramilitary / CAPF' || d.serviceBranch === ICG_FORCE.fullName || CAPF_FORCES.some(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch);
         let availableRoles = d.armCorpsTrade
           ? designationsData.designations
               .filter(x => x.service === d.serviceBranch && x.arm_corps === d.armCorpsTrade)
@@ -690,7 +729,7 @@ const Profiling = () => {
         );
 
       case 24: {
-        const isParamilitary = d.servicePhase === 'Paramilitary / CAPF' || CAPF_FORCES.some(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch);
+        const isParamilitary = d.servicePhase === 'Paramilitary / CAPF' || d.serviceBranch === ICG_FORCE.fullName || CAPF_FORCES.some(f => f.fullName === d.serviceBranch || f.key === d.serviceBranch);
         return (
           <div>
             <div className="pf-summary-card">

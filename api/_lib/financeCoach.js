@@ -18,8 +18,10 @@ function formatINR(n) {
  */
 function generateFallbackInsight({ profile, corpusAmount, allocation = [], answers = {}, language = 'hinglish', userQuestion }) {
   const corpusStr = formatINR(corpusAmount);
-  const sipAmount = formatINR(Math.max(Math.round(corpusAmount * 0.05 / 12), 500));
-  const pName = profile?.name || 'Agniveer Investor';
+  const horizonRate = { A: 0.025, B: 0.035, C: 0.05, D: 0.075 }[answers.q6] ?? 0.05;
+  const riskMult = { A: 0.85, B: 1.0, C: 1.15, D: 1.25 }[answers.q5] ?? 1.0;
+  const sipAmount = formatINR(Math.max(Math.round((corpusAmount * horizonRate * riskMult) / 12), 500));
+  const pName = profile?.name || 'Veteran Investor';
   const risk = profile?.risk || 'Conservative';
   const horizon = profile?.horizon || 'Medium';
 
@@ -37,8 +39,23 @@ function generateFallbackInsight({ profile, corpusAmount, allocation = [], answe
     }
     if (q.includes('land') || q.includes('plot') || q.includes('flat') || q.includes('property') || q.includes('real estate')) {
       return language === 'hi'
-        ? `**जमीन या प्रॉपर्टी में निवेश:** सेवा निधि का पूरा पैसा तुरंत रियल एस्टेट या जमीन में लगाना जोखिम भरा है। जमीन तुरंत बेची नहीं जा सकती (Illiquid), जबकि आपको आने वाले 1-2 वर्षों में करियर स्थापित करने के लिए लिक्विड पैसों की जरूरत होगी। पहले अपना करियर और इमर्जेंसी फंड मजबूत करें।`
-        : `**Land & Real Estate Caution:** VeerNXT Golden Rules ke mutabik pura Seva Nidhi corpus turant plot ya zameen me lock na karein. Real estate illiquid hoti hai aur emergency me turant cash nahi deti. Pehle 1–2 saal career stability aur liquid emergency reserve build karein.`;
+        ? `**जमीन या प्रॉपर्टी में निवेश:** पूरा पैसा तुरंत रियल एस्टेट या जमीन में लगाना जोखिम भरा है। जमीन तुरंत बेची नहीं जा सकती (Illiquid), जबकि आपको आने वाले 1-2 वर्षों में करियर स्थापित करने के लिए लिक्विड पैसों की जरूरत होगी। पहले अपना करियर और इमर्जेंसी फंड मजबूत करें।`
+        : `**Land & Real Estate Caution:** VeerNXT Golden Rules ke mutabik pura corpus turant plot ya zameen me lock na karein. Real estate illiquid hoti hai aur emergency me turant cash nahi deti. Pehle 1–2 saal career stability aur liquid emergency reserve build karein.`;
+    }
+    if (q.includes('gold') || q.includes('sona') || q.includes('sgb') || q.includes('etf')) {
+      return language === 'hi'
+        ? `**सोना (Gold) में निवेश:** सोना महंगाई से बचाव (hedge) के लिए अच्छा है, लेकिन पूरे ${corpusStr} को सोने में न लगाएं। आप अपने पोर्टफोलियो के अधिकतम 5–10% हिस्से के लिए Gold ETF या Sovereign Gold Bond पर विचार कर सकते हैं, जबकि मुख्य हिस्सा लिक्विड फंड और अनुशासित SIP में सुरक्षित रहना चाहिए।`
+        : `**Gold Allocation Guidance:** Gold inflation hedge ke liye accha hai, par apna pura ${corpusStr} corpus gold me mat lagaiye. Aap apne ${pName} plan me maximum 5–10% tak Gold ETF / SGB rakh sakte hain, jabki core safety (${liquidItem ? formatINR(liquidItem.amount) : 'Liquid Fund'}) aur ${sipAmount}/mo SIP ko intact rakhein.`;
+    }
+    if (q.includes('fd') || q.includes('fixed deposit') || q.includes('debt')) {
+      return language === 'hi'
+        ? `**FD बनाम डेट फंड:** यदि आप 3 साल से कम के लिए स्थिर रिटर्न चाहते हैं तो बैंक FD या ऑटो-स्वीप FD अच्छा विकल्प है। डेट फंड और लिक्विड फंड बेहतर तरलता देते हैं। आपके प्रोफ़ाइल (${pName}) में ${debtItem ? formatINR(debtItem.amount) : 'सुरक्षित हिस्सा'} इसी स्थिरता के लिए रखा गया है।`
+        : `**FD vs Debt Fund:** Short-term stability ke liye bank FD ya sweep-in FD bilkul safe hai, jabki Debt/Liquid funds instant liquidity dete hain. Aapke ${pName} plan me ${debtItem ? formatINR(debtItem.amount) : 'Debt tranche'} stable yield ke liye allocated hai — tax slab aur liquidity ke hisab se dono ka balance best rehta hai.`;
+    }
+    if (q.includes('term') || q.includes('insurance') || q.includes('cover') || q.includes('life')) {
+      return language === 'hi'
+        ? `**टर्म इंश्योरेंस मार्गदर्शन:** हमेशा प्योर टर्म लाइफ इंश्योरेंस चुनें (वार्षिक आय का 10–15 गुना कवर), और निवेश-लिंक्ड या एंडोमेंट प्लान से बचें। आपके प्लान में ${termItem ? formatINR(termItem.amount) : 'सुरक्षा प्रीमियम'} इसी परिवार सुरक्षा के लिए तय किया गया है।`
+        : `**Pure Term Insurance:** Hamesha pure Term Protection plan lein (annual income ka 10–15x cover), aur low-yield endowment/money-back plans se door rahein. Aapke ${pName} plan me ${termItem ? formatINR(termItem.amount) : 'Term Protection'} family security ke liye earmark kiya gaya hai.`;
     }
     if (q.includes('sip') || q.includes('growth') || q.includes('compounding')) {
       return language === 'hi'
@@ -46,14 +63,14 @@ function generateFallbackInsight({ profile, corpusAmount, allocation = [], answe
         : `**Power of Compounding (${sipAmount}/month):** Yeh recurring SIP aapke long-term corpus ko grow karta hai. Agar aap 7-10 saal tak disciplined rehte hain, toh 12-14% CAGR par yeh compounding engine aapke liye solid wealth create karega. Market niche ho ya upar, SIP habit break mat kijiye.`;
     }
     return language === 'hi'
-      ? `**वित्तीय सलाहकार सलाह:** आपके प्रोफ़ाइल (${pName}) के अनुसार, आपका मुख्य उद्देश्य पूंजी सुरक्षा और नियमित अनुशासन है। आपके कुल ${corpusStr} में से सुरक्षा कवच पहले तय किया गया है ताकि किसी अनहोनी में परिवार पर आंच न आए।`
-      : `**Advisor Guidance:** Aapka profile (${pName}) capital safety aur structured deployment par based hai. ${corpusStr} corpus me se safety shield (Liquid + Insurance) pehle rank kiya gaya hai taaki exam ya transition period me zero tension rahe.`;
+      ? `**कोच मार्गदर्शन ("${userQuestion}"):** आपके ${pName} (${risk} जोखिम, ${horizon}) प्रोफ़ाइल और ${corpusStr} के कुल फंड के आधार पर, पहले लिक्विड इमरजेंसी फंड और सुरक्षा को प्राथमिकता दें, और ${sipAmount}/माह की SIP के साथ धीरे-धीरे वेल्थ बनाएं।`
+      : `**Coach Guidance on "${userQuestion}":** Aapke ${pName} (${risk} risk, ${horizon}) profile aur ${corpusStr} corpus ke hisab se, pehle safety shield (${liquidItem ? formatINR(liquidItem.amount) : 'Liquid Reserve'}) secure rakhein aur ${sipAmount}/mo SIP ke saath disciplined growth follow karein. Agar aap kisi specific instrument (FD, Gold, Mutual Fund, Tax) par detail chahte hain toh pooch sakte hain.`;
   }
 
   if (language === 'hi') {
     return `### 🎖️ वीर वित्तीय कोच अंतर्दृष्टि (Veer Financial Analysis)
 
-**जय हिन्द, अग्निवीर साथी!** आपके 7 चरणों के उत्तरों के आधार पर आपका वित्तीय प्रोफ़ाइल **"${pName}"** निर्धारित किया गया है।
+**जय हिन्द, साथी!** आपके 7 चरणों के उत्तरों के आधार पर आपका वित्तीय प्रोफ़ाइल **"${pName}"** निर्धारित किया गया है।
 
 #### 1. 🛡️ पूंजी सुरक्षा और तरलता (Capital Safety & Emergency Buffer)
 आपके कुल सेवा निधि पैकेज **${corpusStr}** में से प्राथमिकता पूंजी की रक्षा करने की है। 
@@ -73,7 +90,7 @@ ${termItem ? `• **पारिवारिक सुरक्षा शील�
   // Default: Hinglish
   return `### 🎖️ Veer Financial Coach Intelligence
 
-**Jai Hind, Agniveer!** Aapke questionnaire responses ke analysis ke baad aapka investor profile **"${pName}"** (${risk} Risk, ${horizon} Horizon) finalize hua hai.
+**Jai Hind, Veteran!** Aapke questionnaire responses ke analysis ke baad aapka investor profile **"${pName}"** (${risk} Risk, ${horizon} Horizon) finalize hua hai.
 
 #### 1. 🛡️ Safety Net & Liquidity First (Suraksha Chakra)
 Aapke **${corpusStr}** Seva Nidhi corpus me sabse pehla rule capital preservation hai:
@@ -134,13 +151,14 @@ export default async function handleFinanceCoach(req, res) {
 
   let prompt = '';
   if (userQuestion) {
-    prompt = `You are the VeerNXT AI Financial Coach (वीर वित्तीय मार्गदर्शक) for Indian Armed Forces Agniveers.
-You are mentoring an Agniveer with the following profile:
-- Profile: ${profile.name || 'Agniveer'} (${profile.risk} Risk Profile, ${profile.horizon} Horizon)
-- Seva Nidhi Corpus to deploy: ${formatINR(corpusAmount)}
+    prompt = `You are the VeerNXT Financial Coach (वीर वित्तीय मार्गदर्शक) for Indian Armed Forces Veterans.
+You are mentoring a Veteran with the following profile:
+- Profile: ${profile.name || 'Veteran'} (${profile.risk} Risk Profile, ${profile.horizon} Horizon)
+- Service Corpus to deploy: ${formatINR(corpusAmount)}
 - Calculated Asset Allocation:
 ${allocationSummary}
-- Agniveer's Questionnaire Answers: Q1 Goal: ${answers.q1}, Q2 Background: ${answers.q2}, Q3 Marital: ${answers.q3}, Q5 Risk: ${answers.q5}, Q6 Window: ${answers.q6}
+- Veteran's Questionnaire Answers: Q1 Goal: ${answers.q1}, Q2 Background: ${answers.q2}, Q3 Marital: ${answers.q3}, Q5 Risk: ${answers.q5}, Q6 Window: ${answers.q6}
+${Array.isArray(history) && history.length > 0 ? `- Recent conversation:\n${history.slice(-4).map(m => `${m.role}: ${m.text}`).join('\n')}` : ''}
 
 Strict Financial Rules:
 1. Capital protection and emergency fund come first.
@@ -148,15 +166,15 @@ Strict Financial Rules:
 3. Do not modify the computed percentage splits. Explain why their current plan protects and benefits them.
 4. Language instruction: ${langInstruction}
 
-The Agniveer asks: "${userQuestion}"
+The Veteran asks: "${userQuestion}"
 
 Provide a warm, reassuring, concise, military-respectful answer (under 120 words). Directly address their question using the numbers from their actual plan.`;
   } else {
-    prompt = `You are the VeerNXT AI Financial Coach (वीर वित्तीय मार्गदर्शक) for Indian Armed Forces Agniveers.
-You have just received the calculated asset allocation for an Agniveer who completed 4 years of military service:
+    prompt = `You are the VeerNXT Financial Coach (वीर वित्तीय मार्गदर्शक) for Indian Armed Forces Veterans.
+You have just received the calculated asset allocation for a Veteran transitioning to civilian life:
 
 Profile: ${profile.name || 'The Veteran'}
-Badge: ${profile.badge || 'Agniveer Profile'}
+Badge: ${profile.badge || 'Veteran Profile'}
 Risk Tolerance: ${profile.risk}
 Investment Horizon: ${profile.horizon}
 Corpus Amount: ${formatINR(corpusAmount)}
@@ -176,11 +194,11 @@ Generate a structured, motivating, and personalized financial briefing with 3 cl
 3. ⚡ 3 Immediate Steps for the First 30 Days (Practical actions: avoid chit funds, open liquid fund, start SIP).
 
 Language Instruction: ${langInstruction}
-Keep the formatting clean using markdown bolding and bullet points. Tone should be respectful ('Jai Hind', 'Agniveer'). Keep total response under 280 words.`;
+Keep the formatting clean using markdown bolding and bullet points. Tone should be respectful ('Jai Hind', 'Veteran'). Keep total response under 280 words.`;
   }
 
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${gemKey}`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${gemKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -202,7 +220,7 @@ Keep the formatting clean using markdown bolding and bullet points. Tone should 
         .join('\n')
         .trim();
       if (generatedText && generatedText.length > 60) {
-        return res.status(200).json({ text: generatedText, provider: 'gemini-3.8-flash' });
+        return res.status(200).json({ text: generatedText, provider: 'gemini-2.5-flash' });
       }
     }
 

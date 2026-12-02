@@ -14,13 +14,23 @@ const QUALIFICATION_COPY = {
 };
 
 const CAREER_TRACK_LABELS = {
-  POLICE_CAPF: 'Police & Central Armed Police Forces',
-  SSC: 'SSC (Staff Selection Commission)',
-  BANKING: 'Banking & Financial Services',
-  RAILWAYS: 'Indian Railways',
+  POLICE_CAPF: 'Police & CAPF',
+  SSC: 'Staff Selection Commission (SSC)',
+  BANKING: 'Banking and Finance',
+  RAILWAYS: 'Railways',
+  CIVIL_SERVICES: 'Civil Services & State PSC',
+  DEFENCE: 'Defence & Security Forces',
+  PSU: 'Public Sector Undertakings (PSU)',
+  ENGINEERING: 'Engineering & Technical Services',
   TEACHING: 'Teaching & Education',
-  ENGINEERING: 'Engineering & Technical',
-  NURSING: 'Nursing & Healthcare',
+  NURSING: 'Healthcare & Medical',
+  GROUP_C: 'State Govt Services (Group C & D)',
+  AGRICULTURE: 'Agriculture & Forest Services',
+  JUDICIARY: 'Judiciary',
+  METRO: 'Metro',
+  OTHER_GOVT: 'Other Government Exams',
+  PRIVATE: 'Corporate & Private Sector',
+  ENTREPRENEURSHIP: 'Business & Entrepreneurship',
 };
 
 const TRANSFERABLE_SKILLS_BY_BRANCH = {
@@ -82,28 +92,6 @@ export function getProfilingInsights(formData, opts = {}) {
     });
   }
 
-  let totalServiceMonths = null;
-  if (formData.serviceYears !== '' && formData.serviceMonths !== '' && formData.serviceYears != null && formData.serviceMonths != null) {
-    const years = parseInt(formData.serviceYears, 10);
-    const months = parseInt(formData.serviceMonths, 10);
-    if (!Number.isNaN(years) && !Number.isNaN(months)) totalServiceMonths = years * 12 + months;
-  } else if (formData.totalServiceDuration) {
-    // Persisted profiles only keep the combined string (e.g. "4 years 6 months") —
-    // same parsing recommend.js already does for years_of_service.
-    const yMatch = formData.totalServiceDuration.match(/(\d+)\s*years?/i);
-    const mMatch = formData.totalServiceDuration.match(/(\d+)\s*months?/i);
-    if (yMatch || mMatch) {
-      totalServiceMonths = (yMatch ? parseInt(yMatch[1], 10) : 0) * 12 + (mMatch ? parseInt(mMatch[1], 10) : 0);
-    }
-  }
-  if (totalServiceMonths != null && totalServiceMonths >= 48) {
-    insights.push({
-      icon: Clock,
-      label: 'Full-Term Service',
-      detail: '4+ years of service is a strength signal many recruiters and exams weight directly.',
-    });
-  }
-
   if (formData.characterOnDischarge && CHARACTER_COPY[formData.characterOnDischarge]) {
     insights.push({
       icon: Medal,
@@ -121,7 +109,7 @@ export function getProfilingInsights(formData, opts = {}) {
   }
 
   if (formData.careerPreferences && formData.careerPreferences.length > 0) {
-    const labels = formData.careerPreferences.map((p) => CAREER_TRACK_LABELS[p] || p).slice(0, 4);
+    const labels = formData.careerPreferences.map((p) => CAREER_TRACK_LABELS[p] || p);
     const closing = context === 'results'
       ? 'This directly shaped your matched exams and VeerScore below.'
       : 'Your full VeerScore and matched exams are calculated on the last step.';

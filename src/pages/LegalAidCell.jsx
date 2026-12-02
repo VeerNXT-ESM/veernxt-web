@@ -274,7 +274,14 @@ const LegalAidCell = () => {
                 <h1>What happened?</h1>
                 <p className="intro">Choose the situation that is closest to your concern. You don't need to know the legal term for it.</p>
                 <div className="issuegrid">
-                  {legalCategories.map((c) => (
+                  {legalCategories
+                    .filter((c) => {
+                      if (c.id === 'agniveer') {
+                        return ['agniveer_serving', 'agniveer_released', 'widow_nok', 'family_member', 'other', ''].includes(state.profile || '');
+                      }
+                      return true;
+                    })
+                    .map((c) => (
                     <button key={c.id} type="button" className={`issue ${c.id === state.category ? 'selected' : ''}`} onClick={() => selectCategory(c.id)}>
                       <span style={{ fontSize: 22 }}>{c.icon}</span>
                       <span><b>{c.title}</b><small>{c.desc}</small></span>

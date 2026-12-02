@@ -204,13 +204,21 @@ export const GOAL_PLANNING_TOOLS = [
       const annualExpRetirement = futureMonthlyExp * 12;
       // 20x annual expense corpus rule for Indian retirement security
       const targetCorpus = annualExpRetirement * 20;
+      const preRetireReturn = 12; // 12% p.a. expected pre-retirement compounding
+      const r = preRetireReturn / 100 / 12;
+      const n = years * 12;
+      const monthlySIP = Math.round((targetCorpus * r) / ((Math.pow(1 + r, n) - 1) * (1 + r)));
+      const totalSipInvested = monthlySIP * n;
+      const sipWealthGain = Math.max(0, targetCorpus - totalSipInvested);
 
       return {
         mainValue: formatINR(targetCorpus),
         mainLabel: 'TARGET RETIREMENT CORPUS',
-        subtext: `Estimated Monthly Expense at Retirement: ${formatINR(futureMonthlyExp)}`,
+        subtext: `Monthly SIP Needed: ${formatINR(monthlySIP)}/mo (at ${preRetireReturn}% p.a.) • Est. Monthly Expense at Retirement: ${formatINR(futureMonthlyExp)}`,
         stats: [
-          { label: "Today's Monthly Expense", value: formatINR(expenses) },
+          { label: 'Required Monthly SIP', value: `${formatINR(monthlySIP)}/mo` },
+          { label: 'Total SIP Invested', value: formatINR(totalSipInvested) },
+          { label: 'Compounding Gain', value: formatINR(sipWealthGain) },
           { label: 'Future Monthly Expense', value: formatINR(futureMonthlyExp) },
           { label: 'Annual Expense at Retire', value: formatINR(annualExpRetirement) },
           { label: 'Required Corpus (20x)', value: formatINR(targetCorpus) }

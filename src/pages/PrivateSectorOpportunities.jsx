@@ -231,9 +231,51 @@ const PrivateSectorOpportunities = ({ onEditProfile = null }) => {
     new Set(opportunities.flatMap((o) => o.tags || []).filter(Boolean))
   );
 
-  // Filter opportunities by sector, tag, search query, and dismissed list
+  const isPlaceholderText = (val) => {
+    const s = String(val || '').trim();
+    if (!s) return true;
+    if (/^(abcd+|test+|asdf+|working\.+|\.+|-+|_+)$/i.test(s)) return true;
+    const alnum = s.replace(/[^a-z0-9]/gi, '');
+    return alnum.length < 4;
+  };
+
+  const formatSalaryRange = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    // Fix inverted numeric ranges like "₹35,000 to ₹15,000 / month"
+    const rangeMatch = s.match(/₹?\s*([\d,]+)\s*(?:to|-|–)\s*₹?\s*([\d,]+)(.*)/i);
+    if (rangeMatch) {
+      const n1 = Number(rangeMatch[1].replace(/,/g, ''));
+      const n2 = Number(rangeMatch[2].replace(/,/g, ''));
+      const suffix = rangeMatch[3]?.trim() || '/ month';
+      if (Number.isFinite(n1) && Number.isFinite(n2) && n1 > 0 && n2 > 0) {
+        const lo = Math.min(n1, n2).toLocaleString('en-IN');
+        const hi = Math.max(n1, n2).toLocaleString('en-IN');
+        return `₹${lo} to ₹${hi}${suffix ? ` ${suffix}` : ''}`;
+      }
+    }
+    // Plain number like "42477" -> "₹42,477 / month"
+    if (/^\d{4,7}$/.test(s)) {
+      return `₹${Number(s).toLocaleString('en-IN')} / month`;
+    }
+    return s;
+  };
+
+  // Filter opportunities by validity, deduplication, sector, tag, search query, and dismissed list
+  const seenOppKeys = new Set();
   const filtered = opportunities.filter((opp) => {
     if (dismissedIds.has(opp.id)) return false;
+
+    // Exclude test/incomplete listings with placeholder descriptions & missing requirements
+    if (isPlaceholderText(opp.description) && isPlaceholderText(opp.requirements_text)) {
+      return false;
+    }
+
+    // Deduplicate identical/near-identical listings (e.g. duplicate IT Support entries)
+    const normalizedRoles = (opp.role_titles || []).map((r) => r.toLowerCase().replace(/\s+/g, ' ').trim()).sort().join('|');
+    const dedupKey = `${opp.sector || ''}|${normalizedRoles.slice(0, 60)}|${(opp.locations || []).join(',')}`;
+    if (seenOppKeys.has(dedupKey)) return false;
+    seenOppKeys.add(dedupKey);
 
     // Sector filter
     if (selectedSector !== 'All') {
@@ -674,7 +716,7 @@ const PrivateSectorOpportunities = ({ onEditProfile = null }) => {
                           </span>
                           {opp.salary_range && (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <IndianRupee size={14} /> {opp.salary_range}
+                              <IndianRupee size={14} /> {formatSalaryRange(opp.salary_range)}
                             </span>
                           )}
                         </div>

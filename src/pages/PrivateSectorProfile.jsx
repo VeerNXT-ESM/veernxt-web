@@ -62,9 +62,10 @@ const PrivateSectorProfile = ({ onDone = null }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get('returnTo');
+  const initialStepParam = searchParams.get('step');
   const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => (initialStepParam === 'verification' ? 6 : 0));
   const [openDutyAccordion, setOpenDutyAccordion] = useState({ leadership: true, security: true });
 
   const [formData, setFormData] = useState({
@@ -74,7 +75,7 @@ const PrivateSectorProfile = ({ onDone = null }) => {
     branch: 'INFANTRY',
     trade: 'Rifleman (Rifle/LMG)',
     rank: 'Agniveer',
-    service_years: 'Up to 4 years',
+    service_years: 'Up to 4 years (Agniveer)',
     trade_proficiency: 'Class I',
     // Duties & Responsibility
     duties: [],
@@ -85,6 +86,7 @@ const PrivateSectorProfile = ({ onDone = null }) => {
     licences_qualifications: [],
     // Work Preferences
     path: 'operational',
+    paths: ['operational'],
     work_types: [],
     sectors: [],
     skills: [],
@@ -99,6 +101,7 @@ const PrivateSectorProfile = ({ onDone = null }) => {
     consent_contact: true,
   });
 
+  const [profileCareerPrefs, setProfileCareerPrefs] = useState([]);
   const [verification, setVerification] = useState({ service_number: '', file: null, fileName: '' });
   const [existingVerification, setExistingVerification] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -113,13 +116,28 @@ const PrivateSectorProfile = ({ onDone = null }) => {
         return;
       }
 
-      const { data: profile } = await supabase
-        .from('ps_candidate_profiles')
-        .select('*')
-        .eq('user_id', currentSession.user.id)
-        .maybeSingle();
+      const [{ data: profile }, { data: userProfile }] = await Promise.all([
+        supabase
+          .from('ps_candidate_profiles')
+          .select('*')
+          .eq('user_id', currentSession.user.id)
+          .maybeSingle(),
+        supabase
+          .from('user_profiles')
+          .select('service_branch, years_of_service, state, raw_profile_data')
+          .eq('id', currentSession.user.id)
+          .maybeSingle(),
+      ]);
+
+      const raw = userProfile?.raw_profile_data || {};
+      if (Array.isArray(raw.careerPreferences)) {
+        setProfileCareerPrefs(raw.careerPreferences);
+      }
 
       if (profile) {
+        const savedPaths = (profile.tags || []).includes('path:both')
+          ? ['operational', 'professional']
+          : [profile.path || 'operational'];
         setFormData((prev) => ({
           ...prev,
           service: profile.service || prev.service,
@@ -135,6 +153,7 @@ const PrivateSectorProfile = ({ onDone = null }) => {
           civil_licences: profile.civil_licences || [],
           licences_qualifications: profile.licences_qualifications || [],
           path: profile.path || 'operational',
+          paths: savedPaths,
           work_types: profile.work_types || [],
           sectors: profile.sectors || [],
           skills: profile.skills || [],
@@ -145,6 +164,82 @@ const PrivateSectorProfile = ({ onDone = null }) => {
           other_preferences: profile.other_preferences || '',
           consent_masked: profile.consent_masked !== false,
           consent_contact: profile.consent_contact !== false,
+        }));
+      } else if (userProfile) {
+        // Auto-fill from main user profile so user isn't asked for details they already entered
+        const rawPhase = String(raw.servicePhase || '');
+        const rawBranch = String(raw.serviceBranch || userProfile.service_branch || '');
+        let mappedService = 'Indian Army';
+        if (rawPhase.toLowerCase().includes('paramilitary') || rawPhase.toLowerCase().includes('capf')) {
+          mappedService = 'Paramilitary / CAPF';
+        } else if (SERVICES.includes(rawBranch)) {
+          mappedService = rawBranch;
+        } else if (rawBranch.toLowerCase().includes('navy')) {
+          mappedService = 'Indian Navy';
+        } else if (rawBranch.toLowerCase().includes('air force')) {
+          mappedService = 'Indian Air Force';
+        } else if (rawBranch && SERVICE_TAXONOMY['Paramilitary / CAPF']?.[rawBranch]) {
+          mappedService = 'Paramilitary / CAPF';
+        }
+
+        const serviceBranches = Object.keys(SERVICE_TAXONOMY[mappedService] || {});
+        const rawArm = String(raw.armCorpsTrade || '').toLowerCase();
+        const matchedBranch =
+          serviceBranches.find((b) => b.toLowerCase() === rawArm || b.toLowerCase().includes(rawArm) || rawArm.includes(b.toLowerCase())) ||
+          serviceBranches.find((b) => rawBranch && b.toLowerCase().includes(rawBranch.toLowerCase())) ||
+          serviceBranches[0] ||
+          '';
+        const branchData = SERVICE_TAXONOMY[mappedService]?.[matchedBranch] || {};
+        const trades = branchData.trades || [];
+        const matchedTrade =
+          trades.find((t) => rawArm && t.name.toLowerCase().includes(rawArm)) ||
+          trades[0];
+
+        const availableRanks = RANK_OPTIONS[mappedService] || [];
+        const rawRank = String(raw.rank || '');
+        const matchedRank =
+          availableRanks.find((r) => r.toLowerCase() === rawRank.toLowerCase()) ||
+          availableRanks[0] ||
+          'Agniveer';
+
+        const yrs = Number(raw.serviceYears ?? userProfile.years_of_service ?? 0);
+        let mappedYears = 'Up to 4 years (Agniveer)';
+        if (yrs > 20) mappedYears = 'More than 20 years';
+        else if (yrs >= 16) mappedYears = '16 to 20 years';
+        else if (yrs >= 10) mappedYears = '10 to 15 years';
+        else if (yrs >= 5) mappedYears = '5 to 9 years';
+
+        const isMedProfile =
+          (Array.isArray(raw.careerPreferences) && raw.careerPreferences.includes('NURSING')) ||
+          (Array.isArray(raw.specificSkills) && raw.specificSkills.some((s) => /medical|nursing|first aid/i.test(s))) ||
+          /medical|amc|nursing|health/i.test(rawArm);
+
+        const initialDuties = [];
+        if (matchedTrade?.caps) {
+          matchedTrade.caps.forEach((capKey) => {
+            const g = DUTY_GROUPS[capKey];
+            if (g?.items?.[0]) initialDuties.push(`${capKey}|${g.items[0]}`);
+          });
+        }
+        if (isMedProfile && !initialDuties.some((d) => d.startsWith('medical|')) && DUTY_GROUPS.medical?.items?.[0]) {
+          initialDuties.unshift(`medical|${DUTY_GROUPS.medical.items[0]}`);
+        }
+
+        if (isMedProfile) {
+          setOpenDutyAccordion({ medical: true, leadership: true });
+        }
+
+        setFormData((prev) => ({
+          ...prev,
+          service: mappedService,
+          service_category: branchData.category || prev.service_category,
+          branch: matchedBranch,
+          trade: matchedTrade?.name || prev.trade,
+          rank: matchedRank,
+          service_years: mappedYears,
+          locationState: raw.stateOfDomicile || userProfile.state || prev.locationState,
+          locationCity: raw.district || prev.locationCity,
+          duties: initialDuties.length > 0 ? initialDuties : prev.duties,
         }));
       }
 
@@ -212,6 +307,13 @@ const PrivateSectorProfile = ({ onDone = null }) => {
       trade: tradeName,
       duties: suggestedDuties.length > 0 ? suggestedDuties : prev.duties,
     }));
+    if (matched?.caps?.length) {
+      setOpenDutyAccordion((prev) => {
+        const next = { ...prev, leadership: true };
+        matched.caps.forEach((c) => { next[c] = true; });
+        return next;
+      });
+    }
   };
 
   const toggleDuty = (capKey, item) => {
@@ -318,11 +420,14 @@ const PrivateSectorProfile = ({ onDone = null }) => {
         highest_working_level: formData.highest_working_level,
         civil_licences: formData.civil_licences,
         licences_qualifications: formData.civil_licences,
-        path: formData.path || 'operational',
+        path: (formData.paths || []).includes('operational') ? 'operational' : (formData.paths?.[0] || formData.path || 'operational'),
         work_types: formData.work_types,
         sectors: formData.sectors,
         skills: formData.skills,
-        tags: formData.tags,
+        tags: (() => {
+          const clean = (formData.tags || []).filter((t) => t !== 'path:both');
+          return (formData.paths || []).length >= 2 ? [...clean, 'path:both'] : clean;
+        })(),
         preferred_locations: formData.locationState
           ? [{ state: formData.locationState, city: formData.locationCity }]
           : [],
@@ -667,7 +772,33 @@ const PrivateSectorProfile = ({ onDone = null }) => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {Object.entries(DUTY_GROUPS).map(([capKey, group]) => {
+                {(() => {
+                  const trades = SERVICE_TAXONOMY[formData.service]?.[formData.branch]?.trades || [];
+                  const matchedTrade = trades.find((t) => t.name === formData.trade);
+                  const isMedicalContext =
+                    profileCareerPrefs.includes('NURSING') ||
+                    matchedTrade?.caps?.includes('medical') ||
+                    /medical|nursing|amc|hospital|paramedic|health/i.test(`${formData.branch} ${formData.trade}`) ||
+                    formData.duties.some((d) => d.startsWith('medical|'));
+
+                  const priorityOrder = [];
+                  if (isMedicalContext) priorityOrder.push('medical');
+                  if (matchedTrade?.caps) {
+                    matchedTrade.caps.forEach((c) => {
+                      if (!priorityOrder.includes(c)) priorityOrder.push(c);
+                    });
+                  }
+                  if (!priorityOrder.includes('leadership')) priorityOrder.push('leadership');
+
+                  const allEntries = Object.entries(DUTY_GROUPS);
+                  const orderedEntries = [
+                    ...priorityOrder
+                      .map((k) => allEntries.find(([key]) => key === k))
+                      .filter(Boolean),
+                    ...allEntries.filter(([key]) => !priorityOrder.includes(key)),
+                  ];
+                  return orderedEntries;
+                })().map(([capKey, group]) => {
                   const isOpen = !!openDutyAccordion[capKey];
                   const selectedInGroup = formData.duties.filter((d) => d.startsWith(`${capKey}|`));
 
@@ -867,47 +998,56 @@ const PrivateSectorProfile = ({ onDone = null }) => {
                 </p>
               </div>
 
-              {/* Path Option */}
+              {/* Path Option (multi-select: allow selecting either or both) */}
               <div className="psp-two" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setField('path', 'operational')}
-                  style={{
-                    padding: '1.15rem',
-                    borderRadius: '10px',
-                    textAlign: 'left',
-                    border: formData.path === 'operational' ? '2px solid var(--ios-olive, #4b6b32)' : '1px solid #cbd5e1',
-                    background: formData.path === 'operational' ? 'rgba(75,107,50,0.08)' : '#fff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--c-ink-1, #0f172a)', marginBottom: '0.25rem' }}>
-                    Field & Operational Roles
-                  </strong>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--c-ink-4, #64748b)' }}>
-                    Hands-on driving, technician, security, plant, logistics, warehouse operations.
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setField('path', 'professional')}
-                  style={{
-                    padding: '1.15rem',
-                    borderRadius: '10px',
-                    textAlign: 'left',
-                    border: formData.path === 'professional' ? '2px solid var(--ios-olive, #4b6b32)' : '1px solid #cbd5e1',
-                    background: formData.path === 'professional' ? 'rgba(75,107,50,0.08)' : '#fff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--c-ink-1, #0f172a)', marginBottom: '0.25rem' }}>
-                    Supervisory & Management
-                  </strong>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--c-ink-4, #64748b)' }}>
-                    Frontline supervision, facility in-charge, technical training, admin coordination.
-                  </span>
-                </button>
+                {[
+                  {
+                    id: 'operational',
+                    title: 'Field & Operational Roles',
+                    desc: 'Hands-on driving, technician, security, plant, logistics, warehouse operations.',
+                  },
+                  {
+                    id: 'professional',
+                    title: 'Supervisory & Management',
+                    desc: 'Frontline supervision, facility in-charge, technical training, admin coordination.',
+                  },
+                ].map((opt) => {
+                  const selectedPaths = formData.paths?.length ? formData.paths : [formData.path || 'operational'];
+                  const isSelected = selectedPaths.includes(opt.id);
+                  const togglePath = () => {
+                    const next = isSelected
+                      ? selectedPaths.filter((p) => p !== opt.id)
+                      : [...selectedPaths, opt.id];
+                    if (next.length === 0) return; // keep at least one selected
+                    setFormData((prev) => ({
+                      ...prev,
+                      paths: next,
+                      path: next.includes('operational') ? 'operational' : next[0],
+                    }));
+                  };
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={togglePath}
+                      style={{
+                        padding: '1.15rem',
+                        borderRadius: '10px',
+                        textAlign: 'left',
+                        border: isSelected ? '2px solid var(--ios-olive, #4b6b32)' : '1px solid #cbd5e1',
+                        background: isSelected ? 'rgba(75,107,50,0.08)' : '#fff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--c-ink-1, #0f172a)', marginBottom: '0.25rem' }}>
+                        {isSelected ? '✓ ' : ''}{opt.title}
+                      </strong>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--c-ink-4, #64748b)' }}>
+                        {opt.desc}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Location & Availability */}

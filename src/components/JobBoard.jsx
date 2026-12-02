@@ -22,12 +22,16 @@ import { useBanner, bannerImageStyle } from '../lib/bannerStore';
 
 const RESULTS_PER_PAGE = 10;
 
-// Ex-servicemen reservation quotas are well established in Defence, PSU,
-// Railways, and Police/CAPF recruitment in India. No scraped "veteran
-// friendly" field exists on the job row, so this is a heuristic tag derived
-// from careerTrack, not a fact pulled from the listing itself.
-const VETERAN_FRIENDLY_TRACKS = ['DEFENCE', 'PSU', 'RAILWAYS', 'POLICE_CAPF'];
-const isVeteranFriendly = (job) => VETERAN_FRIENDLY_TRACKS.includes(job?.careerTrack);
+const VETERAN_KEYWORDS_RE = /\b(ex-?servicemen|esm|agniveer|veteran|ex-?capf|armed forces|defence quota|army|navy|air force)\b/i;
+const getVeteranReason = (job) => {
+  if (!job) return null;
+  const hay = `${job.title || ''} ${job.notes || ''} ${job.aiDescription || ''} ${(job.tags || []).join(' ')}`;
+  if (job.careerTrack === 'DEFENCE') return 'Defence recruitment — direct alignment for Ex-Servicemen, ex-CAPF & Agniveers.';
+  if (job.careerTrack === 'POLICE_CAPF') return 'Police & CAPF recruitment — eligible for ESM / ex-CAPF horizontal quota & age relaxation.';
+  if (VETERAN_KEYWORDS_RE.test(hay)) return 'Notification explicitly mentions Ex-Servicemen / Veteran / Agniveer / CAPF eligibility.';
+  return null;
+};
+const isVeteranFriendly = (job) => Boolean(getVeteranReason(job));
 
 const CategoryTag = ({ track, style }) => {
   const { isDark } = useTheme();
@@ -72,7 +76,9 @@ function getCleanBody(job) {
 }
 
 const JobCard = ({ job, idx, isActive, onSelect, onDismiss, getAvatarColor, calculateDaysAgo }) => {
-  const deadlineLabel = job.publishedOn ? calculateDaysAgo(job.publishedOn) : 'Recent';
+  const isClosed = job.isExpired || (job.lastDate && new Date(job.lastDate).getTime() < Date.now());
+  const dateSource = job.publishedOn || job.created_at;
+  const deadlineLabel = isClosed ? 'Closed' : (dateSource ? calculateDaysAgo(dateSource) : 'Open');
   const isV2 = job._source === 'jobs_v2';
   const displayTags = isV2 && Array.isArray(job.tags) ? job.tags.slice(0, 4) : [];
   const extraTagCount = isV2 && Array.isArray(job.tags) ? Math.max(0, job.tags.length - 4) : 0;
@@ -96,7 +102,7 @@ const JobCard = ({ job, idx, isActive, onSelect, onDismiss, getAvatarColor, calc
           {isVeteranFriendly(job) && (
             <span className="job-veteran-badge"><ShieldCheck size={11} /> Veteran Friendly</span>
           )}
-          {isV2 && <span className="job-v2-badge"><Zap size={10} /> AI Enhanced</span>}
+          {isV2 && <span className="job-v2-badge"><Zap size={10} /> Enhanced</span>}
           {job._matchScore > 0 && (
             <span className="job-match-score-badge">
               <Sparkles size={10} /> {job._matchScore}% match
@@ -174,7 +180,8 @@ const JobDetailPanel = ({
     );
   }
 
-  const veteranFriendly = isVeteranFriendly(job);
+  const veteranReason = getVeteranReason(job);
+  const veteranFriendly = Boolean(veteranReason);
   const hasStandardDetails = !!job.standard_details;
   const isV2 = job._source === 'jobs_v2';
   const v2Tags = isV2 && Array.isArray(job.tags) ? job.tags : [];
@@ -182,7 +189,7 @@ const JobDetailPanel = ({
   const cleanBody = getCleanBody(job);
 
   return (
-    <aside className="job-detail-panel">
+    <aside className="job-detail-panel" id="job-detail-panel">
       {onBack && (
         <button type="button" className="job-detail-back" onClick={onBack}>
           <ArrowLeft size={18} /> Back to jobs
@@ -195,12 +202,12 @@ const JobDetailPanel = ({
         <div className="job-detail-heading">
           <h2>{job.title}</h2>
           <p className="job-detail-subline">
-            {cleanBody}{job.publishedOn ? ` • ${calculateDaysAgo(job.publishedOn)}` : ''}
+            {cleanBody}{(job.publishedOn || job.created_at) ? ` • ${calculateDaysAgo(job.publishedOn || job.created_at)}` : ''}
           </p>
           <div className="job-detail-tags">
             {job.careerTrack && <CategoryTag track={job.careerTrack} />}
             {veteranFriendly && <span className="job-veteran-badge"><ShieldCheck size={11} /> Veteran Friendly</span>}
-            {isV2 && <span className="job-v2-badge"><Zap size={10} /> AI Enhanced</span>}
+            {isV2 && <span className="job-v2-badge"><Zap size={10} /> Enhanced</span>}
           </div>
           {job.examId && (
             <button
@@ -252,7 +259,10 @@ const JobDetailPanel = ({
           <ShieldCheck size={20} />
           <div>
             <h4>Veteran Friendly Opportunity</h4>
-            <p>Ex-servicemen and transitioning Agniveers are encouraged to apply — your discipline, leadership and service experience are relevant to this recruitment.</p>
+            <p>
+              <strong>Why:</strong> {veteranReason}{' '}
+              Ex-servicemen, ex-CAPF personnel, and transitioning Agniveers are encouraged to apply — your discipline, leadership and service experience are relevant to this recruitment.
+            </p>
           </div>
         </div>
       )}
@@ -262,10 +272,51 @@ const JobDetailPanel = ({
           <>
             <h4>Determine your fit and how to stand out</h4>
             <div className="job-match-chips">
-              <button type="button" className="job-match-chip"><Sparkles size={14} /> Show match details</button>
-              <button type="button" className="job-match-chip"><Sliders size={14} /> Tailor my resume</button>
-              <button type="button" className="job-match-chip"><Award size={14} /> Help me stand out</button>
+              <button
+                type="button"
+                className={`job-match-chip ${fitPanel === 'match' ? 'active' : ''}`}
+                onClick={() => setFitPanel((p) => (p === 'match' ? null : 'match'))}
+              >
+                <Sparkles size={14} /> Show match details
+              </button>
+              <button
+                type="button"
+                className="job-match-chip"
+                onClick={() => navigate('/cv', { state: { targetJob: { title: job.title, body: cleanBody } } })}
+              >
+                <Sliders size={14} /> Tailor my resume
+              </button>
+              <button
+                type="button"
+                className={`job-match-chip ${fitPanel === 'standout' ? 'active' : ''}`}
+                onClick={() => setFitPanel((p) => (p === 'standout' ? null : 'standout'))}
+              >
+                <Award size={14} /> Help me stand out
+              </button>
             </div>
+            {fitPanel === 'match' && (
+              <div style={{ marginTop: '0.75rem', padding: '0.75rem 0.9rem', background: 'var(--c-bg-1, #f8fafc)', borderRadius: '8px', fontSize: '0.82rem', border: '1px solid var(--c-line-2, #e2e8f0)' }}>
+                <strong>Match Breakdown ({job._matchScore ? `${job._matchScore}%` : 'Profile Fit'}):</strong>
+                <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.1rem', lineHeight: 1.55 }}>
+                  {(job._matchReasons && job._matchReasons.length > 0)
+                    ? job._matchReasons.map((r, i) => <li key={i}>{r}</li>)
+                    : <li>Aligned with your qualification ({profileData.highest_qualification || 'Verified'}) and career preferences.</li>}
+                </ul>
+              </div>
+            )}
+            {fitPanel === 'standout' && (
+              <div style={{ marginTop: '0.75rem', padding: '0.75rem 0.9rem', background: 'var(--c-bg-1, #f8fafc)', borderRadius: '8px', fontSize: '0.82rem', border: '1px solid var(--c-line-2, #e2e8f0)' }}>
+                <strong>How to Stand Out for {cleanBody}:</strong>
+                <ul style={{ margin: '0.4rem 0 0.5rem', paddingLeft: '1.1rem', lineHeight: 1.55 }}>
+                  <li>Keep your Discharge Book / Service Certificate &amp; ESM/CAPF quota documents ready.</li>
+                  <li>Highlight leadership, discipline, and trade-specific skills in your ATS CV.</li>
+                  <li>Review syllabus &amp; previous papers in the Learning Center before applying.</li>
+                </ul>
+                <button type="button" className="job-match-chip" onClick={() => navigate('/learning-center')}>
+                  <BookOpen size={13} /> Open Learning Center
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -291,7 +342,6 @@ const JobDetailPanel = ({
             {/* V2: AI description rendered as markdown */}
             {isV2 && job.aiDescription ? (
               <div className="job-detail-ai-desc">
-                <div className="job-detail-ai-desc-badge"><Zap size={11} /> AI-Generated Description</div>
                 <div className="markdown-body">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{job.aiDescription}</ReactMarkdown>
                 </div>
@@ -326,7 +376,12 @@ const JobDetailPanel = ({
                 {job.standard_details.documents_needed.map((doc, i) => <li key={i}>{doc}</li>)}
               </ul>
             ) : (
-              <p className="job-detail-empty-text">No eligibility document details were extracted for this listing yet.</p>
+              <div className="job-fact-grid">
+                <div className="job-fact"><span>Conducting Body</span><strong>{cleanBody}</strong></div>
+                {job.ageRange && <div className="job-fact"><span>Age Limit</span><strong>{job.ageRange}</strong></div>}
+                {job.vacancies != null && <div className="job-fact"><span>Vacancies</span><strong>{job.vacancies}</strong></div>}
+                <div className="job-fact"><span>Documents</span><strong>ID Proof, Educational Certificates, ESM / Service Certificate (if applicable)</strong></div>
+              </div>
             )}
           </div>
         )}
@@ -342,7 +397,16 @@ const JobDetailPanel = ({
                 freeQuizUsed={!!profileData?.free_quiz_used}
               />
             ) : (
-              <p className="job-detail-empty-text">No linked exam or selection-process breakdown is available for this listing yet.</p>
+              <div className="job-detail-notes">
+                <p>Selection typically includes Written Examination / CBT, Skill or Physical Test (where applicable), and Document Verification as per {cleanBody} notification guidelines.</p>
+                {job.url && (
+                  <p style={{ marginTop: '0.5rem' }}>
+                    <a href={job.url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: 'var(--ios-olive)' }}>
+                      View Official Notification Details ↗
+                    </a>
+                  </p>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -400,6 +464,8 @@ const JobBoard = () => {
   const [dismissedJobIds, setDismissedJobIds] = useState([]);
   const [examAccordionOpen, setExamAccordionOpen] = useState(false);
   const [detailTab, setDetailTab] = useState('overview');
+  const [fitPanel, setFitPanel] = useState(null);
+  const [stateFilter, setStateFilter] = useState('ALL');
   const [resultTab, setResultTab] = useState('recommended');
   const [sortBy, setSortBy] = useState('relevance');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -445,16 +511,17 @@ const JobBoard = () => {
       }
     } catch (err) {
       console.error('Failed to fetch jobs_v2:', err);
+      // Graceful fallback: don't leave user with a broken empty jobs screen if legacy jobs exist
       setErrorV2('Could not load enriched jobs. Please try again.');
     } finally {
       setLoadingV2(false);
     }
   };
 
-  // Active job list / loading / error depending on source tab
-  const activeJobs = jobSource === 'v2' ? jobsV2 : jobs;
-  const isLoading = jobSource === 'v2' ? loadingV2 : loading;
-  const activeError = jobSource === 'v2' ? errorV2 : errorLegacy;
+  // Active job list / loading / error depending on source tab (fallback to legacy if v2 fails)
+  const activeJobs = jobSource === 'v2' ? (jobsV2.length > 0 ? jobsV2 : jobs) : jobs;
+  const isLoading = jobSource === 'v2' ? (loadingV2 && jobs.length === 0) : loading;
+  const activeError = jobSource === 'v2' ? (jobs.length > 0 ? null : errorV2) : errorLegacy;
   const activeRefetch = jobSource === 'v2' ? fetchJobsV2 : fetchJobs;
 
   useEffect(() => {
@@ -575,10 +642,13 @@ const JobBoard = () => {
   const searchMatchedJobs = activeJobs.filter(job => {
     if (!job) return false;
     const jobId = job.id || job._id || job.title || 'unknown';
-    return !dismissedJobIds.includes(jobId) && (
-      job.title?.toLowerCase().includes(search.toLowerCase()) ||
-      job.body?.toLowerCase().includes(search.toLowerCase())
-    );
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q ||
+      job.title?.toLowerCase().includes(q) ||
+      job.body?.toLowerCase().includes(q);
+    const matchesState = stateFilter === 'ALL' ||
+      `${job.title || ''} ${job.body || ''} ${job.aiDescription || ''} ${job.notes || ''}`.toLowerCase().includes(stateFilter.toLowerCase());
+    return !dismissedJobIds.includes(jobId) && matchesSearch && matchesState;
   });
 
   // Category counts reflect the active search but not the active category
@@ -622,7 +692,9 @@ const JobBoard = () => {
 
   const sortedResultJobs = [...resultTabJobs].sort((a, b) => {
     if (sortBy === 'newest') {
-      return (a.created_at ? new Date(a.created_at).getTime() : 0) < (b.created_at ? new Date(b.created_at).getTime() : 0) ? 1 : -1;
+      const da = new Date(a.publishedOn || a.created_at || 0).getTime();
+      const db = new Date(b.publishedOn || b.created_at || 0).getTime();
+      return db - da;
     }
     if (sortBy === 'closing') {
       const da = a.publishedOn ? new Date(a.publishedOn).getTime() : Infinity;
@@ -643,17 +715,21 @@ const JobBoard = () => {
 
   const clearFilters = () => {
     setSearch('');
+    setStateFilter('ALL');
     setCategoryFilter('ALL');
     setBodySearch('');
   };
 
-  const activeFilterCount = (categoryFilter !== 'ALL' ? 1 : 0) + (bodySearch.trim() ? 1 : 0);
+  const activeFilterCount = (categoryFilter !== 'ALL' ? 1 : 0) + (stateFilter !== 'ALL' ? 1 : 0) + (bodySearch.trim() ? 1 : 0);
 
   const selectJob = (job) => {
     setSelectedJob(job);
+    setFitPanel(null);
     if (window.matchMedia('(max-width: 992px)').matches) {
       setMobileDetailOpen(true);
       window.scrollTo({ top: 0 });
+    } else {
+      document.getElementById('job-detail-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   };
 
@@ -672,15 +748,35 @@ const JobBoard = () => {
                 type="text"
                 placeholder="Search by role, department or exam..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearch(val);
+                  if (val.trim()) setResultTab('all');
+                }}
               />
             </div>
-            <div className="jobs-search-static"><MapPin size={14} /> All India</div>
+            <div className="jobs-search-static" style={{ padding: 0 }}>
+              <MapPin size={14} style={{ marginLeft: '0.75rem', flexShrink: 0 }} />
+              <select
+                aria-label="Filter by state"
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value)}
+                style={{ border: 'none', background: 'transparent', padding: '0.65rem 0.75rem 0.65rem 0.35rem', fontSize: '0.88rem', fontWeight: 600, color: 'inherit', outline: 'none', cursor: 'pointer', width: '100%' }}
+              >
+                <option value="ALL">All India</option>
+                {['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jammu and Kashmir','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal'].map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+            </div>
             <div className="jobs-search-static">All Types</div>
             <button
               type="button"
               className="btn-primary jobs-search-btn"
-              onClick={() => document.getElementById('jobs-results-anchor')?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() => {
+                if (search.trim()) setResultTab('all');
+                document.getElementById('jobs-results-anchor')?.scrollIntoView({ behavior: 'smooth' });
+              }}
             >
               Search Jobs
             </button>

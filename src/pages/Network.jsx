@@ -92,6 +92,9 @@ const Network = () => {
   const [profiles, setProfiles] = useState({});
   const [actionLoading, setActionLoading] = useState({});
   const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all'); // 'all' | 'veterans' | 'recruiters' | 'mentors'
+  const [messageCount, setMessageCount] = useState(0);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
 
@@ -198,6 +201,17 @@ const Network = () => {
         });
       }
       setSuggestions(rawSuggestions);
+
+      // 4. Fetch message count for Network Overview
+      try {
+        const { count } = await supabase
+          .from('messages')
+          .select('id', { count: 'exact', head: true })
+          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
+        setMessageCount(typeof count === 'number' ? count : activeConns.length);
+      } catch {
+        setMessageCount(activeConns.length);
+      }
 
     } catch (err) {
       console.error("Error loading network data:", err);
@@ -329,7 +343,20 @@ const Network = () => {
     scrollToId(id);
   };
 
+  const focusPeopleSearch = () => {
+    setNavOpen(false);
+    const input = document.getElementById('network-search-input');
+    if (input) {
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      scrollToId('network-suggestions');
+    }
+  };
+
   const filteredSuggestions = suggestions.filter((person) => {
+    if (roleFilter === 'veterans' && person.role === 'employer') return false;
+    if (roleFilter === 'recruiters' && person.role !== 'employer') return false;
     const query = search.trim().toLowerCase();
     if (!query) return true;
     return (
@@ -337,6 +364,15 @@ const Network = () => {
       person.headline?.toLowerCase().includes(query)
     );
   });
+
+  const veteranSuggestions = filteredSuggestions.filter((p) => p.role !== 'employer');
+  const recruiterSuggestions = filteredSuggestions.filter((p) => p.role === 'employer');
+  const searchSuggestions = search.trim()
+    ? [...suggestions, ...connections].filter((p, idx, arr) =>
+        p.name?.toLowerCase().includes(search.trim().toLowerCase()) &&
+        arr.findIndex((x) => x.id === p.id) === idx
+      ).slice(0, 6)
+    : [];
 
   const myProfile = profiles[currentUser?.id];
   const myName = myProfile?.name || currentUser?.email?.split('@')[0] || 'Member';
@@ -350,29 +386,104 @@ const Network = () => {
           <span className="network-eyebrow">{heroBanner.eyebrow}</span>
           <h1 className="network-hero-title">{heroBanner.title} <span>{heroBanner.title_highlight}</span></h1>
           <p className="network-hero-copy">{heroBanner.description}</p>
-          <div className="network-search">
+          <div className="network-search" style={{ position: 'relative' }}>
             <Search size={18} />
             <input
+              id="network-search-input"
               type="text"
               value={search}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, organization, role or keyword..."
+              autoComplete="off"
             />
             <button type="button" onClick={() => scrollToId('network-suggestions')}>Search</button>
+            {searchFocused && searchSuggestions.length > 0 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  left: 0,
+                  right: 0,
+                  background: 'var(--c-bg-0, #fff)',
+                  border: '1px solid var(--c-line-3, #cbd5e1)',
+                  borderRadius: '10px',
+                  boxShadow: '0 10px 24px rgba(0,0,0,0.12)',
+                  zIndex: 40,
+                  overflow: 'hidden',
+                  textAlign: 'left',
+                }}
+              >
+                {searchSuggestions.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setSearch(item.name);
+                      setSearchFocused(false);
+                      scrollToId('network-suggestions');
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.6rem 0.9rem',
+                      background: 'transparent',
+                      border: 'none',
+                      borderBottom: '1px solid var(--c-line-1, #f1f5f9)',
+                      cursor: 'pointer',
+                      color: 'var(--c-ink-1, #0f172a)',
+                      fontSize: '0.86rem',
+                    }}
+                  >
+                    <strong>{item.name}</strong>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--c-ink-4, #64748b)' }}>
+                      {item.role === 'employer' ? 'Recruiter' : 'Veteran'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
 
       <div className="network-role-strip">
-        {ROLE_STRIP.map(({ icon: Icon, title, desc }) => (
-          <div key={title} className="network-role-card">
-            <Icon size={20} />
-            <div>
-              <h4>{title}</h4>
-              <p>{desc}</p>
-            </div>
-          </div>
-        ))}
+        {ROLE_STRIP.map(({ icon: Icon, title, desc }) => {
+          const targetFilter = title.includes('Recruiter')
+            ? 'recruiters'
+            : title.includes('Veteran')
+              ? 'veterans'
+              : title.includes('Mentor')
+                ? 'mentors'
+                : 'all';
+          const isActive = roleFilter === targetFilter;
+          return (
+            <button
+              key={title}
+              type="button"
+              className="network-role-card"
+              onClick={() => {
+                setRoleFilter(targetFilter);
+                scrollToId('network-suggestions');
+              }}
+              style={{
+                textAlign: 'left',
+                cursor: 'pointer',
+                border: isActive ? '2px solid var(--ios-olive, #4b6b32)' : undefined,
+              }}
+            >
+              <Icon size={20} />
+              <div>
+                <h4>{title}</h4>
+                <p>{desc}</p>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       <button
@@ -425,7 +536,7 @@ const Network = () => {
             <button type="button" onClick={() => goToSection('network-pending')}>
               Pending Invitations {pendingRequests.length > 0 && <span className="network-nav-badge">{pendingRequests.length}</span>}
             </button>
-            <button type="button" onClick={() => goToSection('network-suggestions')}>Find People</button>
+            <button type="button" onClick={focusPeopleSearch}>Find People</button>
             <button type="button" onClick={() => goTo('/messaging')}>Messages</button>
           </nav>
 
@@ -433,7 +544,7 @@ const Network = () => {
             <ShieldCheck size={28} />
             <h4>Complete Your Profile</h4>
             <p>Build trust and unlock more networking opportunities.</p>
-            <Link to="/profiling" className="network-btn-primary" onClick={() => setNavOpen(false)}>
+            <Link to="/private-sector/profile?step=verification" className="network-btn-primary" onClick={() => setNavOpen(false)}>
               Get Verified <ArrowRight size={14} />
             </Link>
           </div>
@@ -528,16 +639,67 @@ const Network = () => {
               </div>
 
               <div className="network-card" id="network-suggestions">
-                <h3 className="network-card-title">People You May Know</h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                  <h3 className="network-card-title" style={{ margin: 0 }}>
+                    {roleFilter === 'recruiters' ? 'Recruiters & Employers' : roleFilter === 'veterans' ? 'Veterans & Peers' : 'People You May Know'}
+                  </h3>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'veterans', label: 'Veterans' },
+                      { id: 'recruiters', label: 'Recruiters' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setRoleFilter(tab.id)}
+                        style={{
+                          padding: '0.3rem 0.75rem',
+                          borderRadius: '999px',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          border: roleFilter === tab.id ? '1.5px solid var(--ios-olive, #4b6b32)' : '1px solid #cbd5e1',
+                          background: roleFilter === tab.id ? 'rgba(75,107,50,0.1)' : '#fff',
+                          color: roleFilter === tab.id ? 'var(--ios-olive, #4b6b32)' : '#475569',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {filteredSuggestions.length === 0 ? (
                   <p className="network-empty-text">
                     {search.trim() ? 'No matching people found.' : 'No new suggestions at this time.'}
                   </p>
                 ) : (
-                  <div className="network-person-grid">
-                    {filteredSuggestions.map((item) => (
-                      <PersonCard key={item.id} person={item} actionLoading={actionLoading} onConnect={handleSendRequest} />
-                    ))}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                    {veteranSuggestions.length > 0 && (
+                      <div>
+                        <h4 style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--c-ink-4, #64748b)', textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0 0 0.65rem' }}>
+                          Veterans & Peers ({veteranSuggestions.length})
+                        </h4>
+                        <div className="network-person-grid">
+                          {veteranSuggestions.map((item) => (
+                            <PersonCard key={item.id} person={item} actionLoading={actionLoading} onConnect={handleSendRequest} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {recruiterSuggestions.length > 0 && (
+                      <div>
+                        <h4 style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--c-ink-4, #64748b)', textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0 0 0.65rem' }}>
+                          Recruiters & Employers ({recruiterSuggestions.length})
+                        </h4>
+                        <div className="network-person-grid">
+                          {recruiterSuggestions.map((item) => (
+                            <PersonCard key={item.id} person={item} actionLoading={actionLoading} onConnect={handleSendRequest} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -562,7 +724,7 @@ const Network = () => {
                 <span>Profile Views</span>
               </div>
               <div className="network-overview-stat">
-                <strong>—</strong>
+                <strong>{messageCount}</strong>
                 <span>Messages</span>
               </div>
             </div>
@@ -571,7 +733,7 @@ const Network = () => {
           <div className="network-cta-card">
             <h4>A Stronger Network Builds Greater Opportunities.</h4>
             <p>Connect with veterans, industry leaders and recruiters.</p>
-            <button type="button" className="network-btn-accent" onClick={() => scrollToId('network-suggestions')}>
+            <button type="button" className="network-btn-accent" onClick={focusPeopleSearch}>
               Find People <ArrowRight size={14} />
             </button>
           </div>
@@ -579,7 +741,7 @@ const Network = () => {
           <div className="network-card">
             <h3 className="network-card-title">Quick Actions</h3>
             <div className="network-quick-actions">
-              <button type="button" onClick={() => scrollToId('network-suggestions')}>
+              <button type="button" onClick={focusPeopleSearch}>
                 <Search size={16} />
                 <div>
                   <strong>Find People</strong>

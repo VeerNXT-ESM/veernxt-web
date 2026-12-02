@@ -64,7 +64,7 @@ const FinancialGuidance = () => {
   const [corpusAmount, setCorpusAmount] = useState(null);
   const [profileKey, setProfileKey] = useState(null);
   const [allocation, setAllocation] = useState(null);
-  const [userName, setUserName] = useState('Agniveer');
+  const [userName, setUserName] = useState('Veteran');
   const [userPhone, setUserPhone] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [userId, setUserId] = useState(null);
@@ -72,7 +72,7 @@ const FinancialGuidance = () => {
 
   useSeo({
     title: 'Financial Guidance for Ex-Servicemen',
-    description: 'Personalized financial planning, corpus allocation, and investment guidance to help veterans and Agniveers secure their second career.',
+    description: 'Personalized financial planning, corpus allocation, and investment guidance to help veterans and Veterans secure their second career.',
     path: '/financial-guidance',
   });
 
@@ -92,7 +92,7 @@ const FinancialGuidance = () => {
             .single();
 
           if (profile) {
-            setUserName(profile.full_name || 'Agniveer');
+            setUserName(profile.full_name || 'Veteran');
             setUserPhone(profile.mobile || '');
           }
         }
@@ -327,7 +327,6 @@ const ClientNavbar = ({ onGoPortal, onGoLanding, isPortalView }) => (
       </div>
       <ul className="nav-links">
         <li><a href="/" style={{ color: 'var(--g-tx)', fontWeight: 700 }}>← Main Site</a></li>
-        <li><a href="#pillars" onClick={onGoLanding}>What We Offer</a></li>
         <li><a href="#tools" onClick={onGoLanding}>Tools</a></li>
         <li><a href="#quiz-section" onClick={onGoLanding}>Quiz</a></li>
         <li><a href="#community" onClick={onGoLanding}>Community</a></li>
@@ -362,7 +361,7 @@ const ClientFooter = () => (
             <span className="text-xl font-black tracking-tight">VeerNXT</span>
           </div>
           <p className="text-gray-400 text-sm font-light leading-relaxed max-w-xs">
-            An Agniveer &amp; Ex-Serviceman empowerment platform. Built by veterans. Advised by service chiefs. Serving those who served.
+            An Veteran &amp; Ex-Serviceman empowerment platform. Built by veterans. Advised by service chiefs. Serving those who served.
           </p>
           <div className="text-sm font-semibold text-emerald-500">
             AMFI ARN - 362619 | Regulated Financial Distribution
@@ -391,7 +390,7 @@ const ClientFooter = () => (
           <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 mb-6">Regulatory &amp; Legal</h4>
           <ul className="space-y-3 text-sm">
             <li><a href="#mission" className="text-gray-400 hover:text-[#C9A84C] transition-colors">The Mission</a></li>
-            <li><a href="#profiling" className="text-gray-400 hover:text-[#C9A84C] transition-colors">Agniveer Profiling</a></li>
+            <li><a href="#profiling" className="text-gray-400 hover:text-[#C9A84C] transition-colors">Veteran Profiling</a></li>
             <li><a href="#pillars" className="text-gray-400 hover:text-[#C9A84C] transition-colors">Six Pillars</a></li>
             <li><a href="#tools" className="text-gray-400 hover:text-[#C9A84C] transition-colors">Calculators</a></li>
             <li><a href="#disclaimer" className="text-gray-400 hover:text-[#C9A84C] transition-colors">Risk Disclaimer</a></li>
@@ -521,8 +520,27 @@ const EmbeddedQuizSection = ({
   const isLast = step === QUESTIONS.length - 1;
   const selectedAnswer = currentQuestion ? answers[currentQuestion.id] : null;
 
+  const computeDynamicSip = () => {
+    const horizonRate = { A: 0.025, B: 0.035, C: 0.05, D: 0.075 }[answers.q6] ?? 0.05;
+    const riskMult = { A: 0.85, B: 1.0, C: 1.15, D: 1.25 }[answers.q5] ?? 1.0;
+    const pct = Math.round(horizonRate * riskMult * 1000) / 10;
+    const monthly = Math.max(Math.round((corpusAmount * (horizonRate * riskMult)) / 12), 500);
+    return { monthly, pct };
+  };
+
+  const getDisplayHorizon = (prof) => {
+    const map = {
+      A: 'Short (Within 1 year)',
+      B: 'Short-Medium (1–3 years)',
+      C: 'Medium (3–7 years)',
+      D: 'Long (7+ years)',
+    };
+    return map[answers.q6] || prof?.horizon || 'Medium (3–7 years)';
+  };
+
   // 1. SUBMITTED VIEW
   if (phase === PHASE.SUBMITTED) {
+    const { monthly: submittedSip } = computeDynamicSip();
     return (
       <div className="fg-submitted-container animate-fade-in" style={{ margin: '0 auto', maxWidth: '760px' }}>
         <div className="fg-success-icon">
@@ -546,7 +564,7 @@ const EmbeddedQuizSection = ({
           </div>
           <div className="fg-sub-item">
             <span className="fg-sub-label">Recommended SIP</span>
-            <span className="fg-sub-val">{formatINR(Math.max(Math.round(corpusAmount * 0.05 / 12), 500))}/mo</span>
+            <span className="fg-sub-val">{formatINR(submittedSip)}/mo</span>
           </div>
         </div>
 
@@ -564,7 +582,8 @@ const EmbeddedQuizSection = ({
 
   // 2. RESULT VIEW
   if (phase === PHASE.RESULT && profile && allocation) {
-    const sipMonthly = Math.max(Math.round(corpusAmount * 0.05 / 12), 500);
+    const { monthly: sipMonthly, pct: sipPct } = computeDynamicSip();
+    const displayHorizon = getDisplayHorizon(profile);
 
     return (
       <div className="fg-result-container animate-fade-in" style={{ margin: '0 auto', maxWidth: '960px' }}>
@@ -576,21 +595,21 @@ const EmbeddedQuizSection = ({
           <h3 className="fg-profile-name">
             {profile.name}
           </h3>
-          <p className="fg-profile-tagline">Investment Horizon: {profile.horizon}</p>
+          <p className="fg-profile-tagline">Investment Horizon: {displayHorizon}</p>
           <p className="fg-profile-desc">{profile.desc || profile.description}</p>
         </div>
 
         {/* Total Corpus Display */}
         <div className="fg-corpus-card">
           <div className="fg-corpus-left">
-            <span className="fg-corpus-label">Your Seva Nidhi Corpus</span>
+            <span className="fg-corpus-label">Your Service Corpus</span>
             <span className="fg-corpus-amount">{formatINR(corpusAmount)}</span>
             <span className="fg-corpus-tax">100% Tax-Free • Yours to Keep</span>
           </div>
           <div className="fg-corpus-right">
             <span className="fg-sip-label">Recommended Monthly SIP</span>
             <span className="fg-sip-amount">{formatINR(sipMonthly)}/mo</span>
-            <span className="fg-sip-sub">5% of corpus • Build recurring wealth</span>
+            <span className="fg-sip-sub">{sipPct}% annualised • Tailored to {displayHorizon.toLowerCase()}</span>
           </div>
         </div>
 
@@ -683,7 +702,7 @@ const EmbeddedQuizSection = ({
             <div>
               <h3 className="fg-handoff-title" style={{ fontSize: '24px' }}>Get Your Custom Investment Plan on WhatsApp</h3>
               <p className="fg-handoff-sub">
-                A VeerNXT financial consultant will review your profile and send a step-by-step execution guide. Zero spam. 100% free for Agniveers.
+                A VeerNXT financial consultant will review your profile and send a step-by-step execution guide. Zero spam. 100% free for Veterans.
               </p>
             </div>
           </div>
@@ -928,7 +947,7 @@ const ClientLandingPage = ({
       {/* ── VERIFIED AGNIVEER STRIP ─────────────────────────────── */}
       <div className="verified-strip" role="banner">
         <div className="verified-strip-inner">
-          <p><Award className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Built By Veterans. For Veterans, ESM and Agniveers - <strong>AMFI ARN - 362619</strong> <a href="#quiz-section">Start My Mission Profile →</a></p>
+          <p><Award className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Built By Veterans. For Veterans & ESM - <strong>AMFI ARN - 362619</strong> <a href="#quiz-section">Start My Mission Profile →</a></p>
         </div>
       </div>
 
@@ -938,7 +957,7 @@ const ClientLandingPage = ({
           <div className="hero-left">
             <div className="hero-eyebrow" aria-hidden="true">
               <span className="hero-dot"></span>
-              <span className="hero-eyebrow-text">Built By Veterans. For Veterans, ESM and Agniveers</span>
+              <span className="hero-eyebrow-text">Built By Veterans. For Veterans & ESM</span>
             </div>
             <h1 className="hero-headline" id="hero-headline">
               The parade is over.<br />
@@ -963,7 +982,7 @@ const ClientLandingPage = ({
             <div className="hero-trust" aria-label="Trust signals">
               <span className="trust-item"><Shield className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> AMFI ARN - 362619</span>
               <span className="trust-item"><Building2 className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Execution via Prudent (BSE/NSE Listed)</span>
-              <span className="trust-item"><CheckCircle2 className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Zero cost to Agniveer &amp; ESM</span>
+              <span className="trust-item"><CheckCircle2 className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Zero cost to Veteran &amp; ESM</span>
             </div>
           </div>
 
@@ -976,7 +995,7 @@ const ClientLandingPage = ({
             <div className="stat-grid">
               <div className="stat-card">
                 <div className="stat-card-num">50K+</div>
-                <div className="stat-card-label">Agniveers released every year</div>
+                <div className="stat-card-label">Veterans released every year</div>
               </div>
               <div className="stat-card">
                 <div className="stat-card-num">4/15/25+ Yrs</div>
@@ -984,7 +1003,7 @@ const ClientLandingPage = ({
               </div>
               <div className="stat-card">
                 <div className="stat-card-num">8</div>
-                <div className="stat-card-label">Distinct Agniveer profiles mapped</div>
+                <div className="stat-card-label">Distinct Veteran profiles mapped</div>
               </div>
               <div className="stat-card">
                 <div className="stat-card-num">Zero</div>
@@ -1112,7 +1131,7 @@ const ClientLandingPage = ({
             <div className="pstep" role="listitem">
               <div className="pstep-num">2</div>
               <div className="pstep-label">Match</div>
-              <div className="pstep-sub">Mapped to 1 of 8 Agniveer/ESM profiles</div>
+              <div className="pstep-sub">Mapped to 1 of 8 Veteran/ESM profiles</div>
               <div className="pstep-arrow" aria-hidden="true"></div>
             </div>
             <div className="pstep" role="listitem">
@@ -1181,7 +1200,7 @@ const ClientLandingPage = ({
             <div className="pillar-card pop-out-card">
               <div className="pillar-icon" aria-hidden="true"><Users className="w-8 h-8 text-[#C9A84C]" /></div>
               <h3><span>Community</span> &amp; Mentorship</h3>
-              <p>A network of Agniveers navigating the same road. Mentors who have walked ahead. What is Community &amp; What is it doing?</p>
+              <p>A network of Veterans navigating the same road. Mentors who have walked ahead. What is Community &amp; What is it doing?</p>
               <div className="pillar-tag"><span className="badge badge-green">Both</span></div>
             </div>
           </div>
@@ -1211,7 +1230,7 @@ const ClientLandingPage = ({
           <p className="section-sub">
             {phase === PHASE.RESULT && "Unbiased, military-tailored investment breakdown based on your responses."}
             {phase === PHASE.SUBMITTED && "A VeerNXT financial consultant will reach out within 24 hours to create your detailed plan."}
-            {(phase !== PHASE.RESULT && phase !== PHASE.SUBMITTED) && "Answer 7 simple questions to unlock your custom asset allocation. Free permanently for Agniveers & ESMs."}
+            {(phase !== PHASE.RESULT && phase !== PHASE.SUBMITTED) && "Answer 7 simple questions to unlock your custom asset allocation. Free permanently for Veterans & ESMs."}
           </p>
 
           <div style={{ marginTop: '32px' }}>
@@ -1253,7 +1272,7 @@ const ClientLandingPage = ({
         <div className="container">
           <div className="section-eyebrow" style={{ color: 'var(--gold)' }}>Community</div>
           <h2 className="section-headline section-headline-white" id="community-headline">You are not walking this road alone.</h2>
-          <p className="section-sub section-sub-white">Thousands of Agniveers and ESMs across India are making the same transition.</p>
+          <p className="section-sub section-sub-white">Thousands of Veterans and ESMs across India are making the same transition.</p>
 
           <div className="community-strip">
             <div>
@@ -1429,7 +1448,7 @@ const ClientLandingPage = ({
                   Company Operating Base (COB) #227
                 </h3>
                 <p style={{ fontSize: '14px', color: 'var(--c-ink-4, #666)', marginBottom: '28px' }}>
-                  Dedicated financial transition mentorship for Agniveers, ESM, and Armed Forces Personnel.
+                  Dedicated financial transition mentorship for Veterans, ESM, and Armed Forces Personnel.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -1538,7 +1557,7 @@ const ClientLandingPage = ({
       <section id="disclaimer" aria-label="Regulatory Disclaimer">
         <div className="container" style={{ padding: '40px 20px' }}>
           <div className="disclaimer-box">
-            <p><strong>REGULATORY &amp; LEGAL DISCLAIMER:</strong> VeerNXT is a technology and educational guidance platform operated for the benefit of Agniveers and ex-servicemen. VeerNXT is registered with the Association of Mutual Funds in India (AMFI) as a Mutual Fund Distributor (AMFI ARN - 362619). Investment execution services are provided through <strong>Prudent Corporate Advisory Services Ltd</strong>, a SEBI-registered entity listed on BSE and NSE. Mutual Fund investments are subject to market risks, read all scheme-related documents carefully before investing. Company Operating Base (COB) #227 • Operational 24/7.</p>
+            <p><strong>REGULATORY &amp; LEGAL DISCLAIMER:</strong> VeerNXT is a technology and educational guidance platform operated for the benefit of Veterans and ex-servicemen. VeerNXT is registered with the Association of Mutual Funds in India (AMFI) as a Mutual Fund Distributor (AMFI ARN - 362619). Investment execution services are provided through <strong>Prudent Corporate Advisory Services Ltd</strong>, a SEBI-registered entity listed on BSE and NSE. Mutual Fund investments are subject to market risks, read all scheme-related documents carefully before investing. Company Operating Base (COB) #227 • Operational 24/7.</p>
           </div>
         </div>
       </section>

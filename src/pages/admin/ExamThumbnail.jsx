@@ -30,16 +30,26 @@ const LEVEL_BADGE = { central: 'CENTRAL', state: 'STATE', ut: 'UT' };
 const ExamThumbnail = ({ label, conductingBodyName, thumbnailSubject, accentColor, categoryName, level, size = 'sm' }) => {
   const subject = getSubjectByKey(thumbnailSubject);
   const bg = accentColor || getFamilyHex(subject.family);
-  const { categoryUrl } = useThumbnails();
-  const image = size === 'lg' ? categoryUrl(categoryName) : null;
+  const { categoryUrl, subjectUrl } = useThumbnails();
+  const image = categoryUrl(categoryName) || categoryUrl(conductingBodyName) || subjectUrl(thumbnailSubject) || null;
   const [failedImage, setFailedImage] = useState(null);
   useEffect(() => { setFailedImage(null); }, [image]);
 
   if (size === 'sm') {
+    const shownSm = image && failedImage !== image ? image : null;
     const abbr = abbreviate(conductingBodyName);
     return (
-      <div className="lc-thumb-sm" style={{ background: bg }} title={conductingBodyName || ''}>
-        {abbr.slice(0, 2)}
+      <div className="lc-thumb-sm" style={{ background: bg, overflow: 'hidden', position: 'relative' }} title={conductingBodyName || categoryName || ''}>
+        {shownSm ? (
+          <img
+            src={shownSm}
+            alt={categoryName || conductingBodyName || ''}
+            onError={() => setFailedImage(shownSm)}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+        ) : (
+          abbr.slice(0, 2)
+        )}
       </div>
     );
   }

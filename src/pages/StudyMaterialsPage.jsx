@@ -53,14 +53,11 @@ export const BOOK_CONTENT_COMBINATIONS = [
     bullets: [
       'Chapter-wise In-depth Theory Notes',
       'Concept Clarity with Solved Illustrations',
-      'Practice Questions (Level-wise & Graded)',
-      'Previous Year Questions with Full Solutions',
       'Exam Tips, Shortcuts & Score Accelerators',
     ],
     stats: [
-      { label: '650+ Practice Qs', icon: 'book' },
-      { label: '10 Mock Tests', icon: 'laptop' },
-      { label: 'PYQs Included', icon: 'check' },
+      { label: 'Chapter-wise Notes', icon: 'book' },
+      { label: 'Solved Illustrations', icon: 'check' },
       { label: 'Latest Pattern', icon: 'badge' },
     ],
     accentColor: '#064e3b', // Emerald green
@@ -75,14 +72,11 @@ export const BOOK_CONTENT_COMBINATIONS = [
     bullets: [
       'Topic-wise Structured Theory Modules',
       'Maps, Infographics, Tables & Flowcharts',
-      'Practice Questions (Topic-wise Sets)',
-      'Previous Year Solved Questions with Explanations',
       'Current Affairs Integration & Trend Analysis',
     ],
     stats: [
-      { label: '700+ Practice Qs', icon: 'book' },
-      { label: '15 Mock Tests', icon: 'laptop' },
-      { label: 'PYQs Included', icon: 'check' },
+      { label: 'Visual Modules', icon: 'book' },
+      { label: 'Structured Theory', icon: 'check' },
       { label: 'Charts & Maps', icon: 'badge' },
     ],
     accentColor: '#92400e', // Warm Amber / Ochre
@@ -97,15 +91,12 @@ export const BOOK_CONTENT_COMBINATIONS = [
     bullets: [
       'Modular Concept Summaries & Memory Maps',
       'Speed Tricks, Shortcuts & Mental Techniques',
-      'Level-wise MCQs with Detailed Solutions',
-      'Last 5-Year Question Trend Analysis',
       'Key Formulas, Tables & Quick References',
     ],
     stats: [
-      { label: '800+ Practice Qs', icon: 'book' },
-      { label: '12 Mock Tests', icon: 'laptop' },
-      { label: 'PYQs Included', icon: 'check' },
-      { label: 'Speed Drills', icon: 'badge' },
+      { label: 'Formula Sheets', icon: 'book' },
+      { label: 'Memory Maps', icon: 'check' },
+      { label: 'Rapid Revision', icon: 'badge' },
     ],
     accentColor: '#1e3a8a', // Royal Navy
     badgeBg: '#eff6ff',
@@ -117,17 +108,14 @@ export const BOOK_CONTENT_COMBINATIONS = [
     description:
       'Comprehensive question bank with authentic past papers, topic-segregated drill sets, and strategic elimination frameworks for competitive scoring.',
     bullets: [
-      'Exhaustive Sectional Question Bank',
-      'Authentic Past Year Papers with Explanations',
-      'Targeted Speed & Accuracy Drill Sets',
+      'Structured Subject-wise Reference Chapters',
       'Common Mistakes & Pitfall Traps Highlighted',
-      'Model Test Papers with Score Analysis',
+      'Concise Concept Recaps & Key Takeaways',
     ],
     stats: [
-      { label: '750+ Practice Qs', icon: 'book' },
-      { label: '14 Mock Tests', icon: 'laptop' },
-      { label: 'PYQs Included', icon: 'check' },
-      { label: 'Full Solutions', icon: 'badge' },
+      { label: 'Subject Mastery', icon: 'book' },
+      { label: 'Key Takeaways', icon: 'check' },
+      { label: 'Full Coverage', icon: 'badge' },
     ],
     accentColor: '#0f766e', // Deep Teal
     badgeBg: '#f0fdfa',
@@ -139,16 +127,13 @@ export const BOOK_CONTENT_COMBINATIONS = [
     description:
       'Systematic problem-solving frameworks, elimination tactics, time-management protocols, and comprehensive syllabus reviews curated by educators.',
     bullets: [
-      'Smart Elimination & Deduction Strategies',
       'Core Fundamentals with Solved Walkthroughs',
-      'Timed Practice Drills with Answer Keys',
       'Topic-wise Weightage & Priority Matrix',
       'Expert Tips for Accuracy & Time Management',
     ],
     stats: [
-      { label: '900+ Practice Qs', icon: 'book' },
-      { label: '16 Mock Tests', icon: 'laptop' },
-      { label: 'PYQs Included', icon: 'check' },
+      { label: 'Core Fundamentals', icon: 'book' },
+      { label: 'Priority Matrix', icon: 'check' },
       { label: 'Expert Curated', icon: 'badge' },
     ],
     accentColor: '#831843', // Deep Berry
@@ -217,7 +202,6 @@ const HERO_PILLS = [
   { cls: 'smp-pill-green', Icon: BookOpen, title: 'Latest Syllabus Coverage', sub: 'Updated syllabus with topic-wise details' },
   { cls: 'smp-pill-orange', Icon: FileText, title: 'Exam-Oriented Content', sub: 'Chapter-wise theory & important topics' },
   { cls: 'smp-pill-teal', Icon: Target, title: 'Concept Clarity with Examples', sub: 'Easy explanations with solved examples' },
-  { cls: 'smp-pill-gold', Icon: FileQuestion, title: 'Practice Questions & PYQs', sub: 'Chapter-wise practice and previous year papers' },
 ];
 
 // Rendered twice: inside the hero card (desktop/tablet) and as cards under it (phones); CSS shows one of them.
@@ -256,7 +240,7 @@ export default function StudyMaterialsPage() {
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
   const [activeBookIdx, setActiveBookIdx] = useState(0);
-  const [viewMode, setViewMode] = useState('carousel'); // 'carousel' | 'grid'
+  const [viewMode, setViewMode] = useState('grid'); // 'carousel' | 'grid'
 
   // Category Exams & Selection
   const [categoryExams, setCategoryExams] = useState([]);
@@ -806,8 +790,8 @@ export default function StudyMaterialsPage() {
         onClick={() => {
           // Phones: tapping the book opens its notes directly (the buttons are hidden there)
           if (typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches) {
-            navigate(`/reader/${book.resourceId || book.slug || 'sample'}`, {
-              state: { from: window.location.pathname + window.location.search, stateName: examStateName, examId: selectedExam?.id }
+            navigate(`/reader/${book.resourceId || book.slug || 'sample'}?mode=${isGuide ? 'guide' : 'precis'}`, {
+              state: { from: window.location.pathname + window.location.search, stateName: examStateName, examId: selectedExam?.id, mode: isGuide ? 'guide' : 'precis' }
             });
           }
         }}
@@ -967,8 +951,8 @@ export default function StudyMaterialsPage() {
               </button>
 
               <Link
-                to={`/reader/${book.resourceId || book.slug || 'sample'}`}
-                state={{ from: window.location.pathname + window.location.search, stateName: examStateName, examId: selectedExam?.id }}
+                to={`/reader/${book.resourceId || book.slug || 'sample'}?mode=${isGuide ? 'guide' : 'precis'}`}
+                state={{ from: window.location.pathname + window.location.search, stateName: examStateName, examId: selectedExam?.id, mode: isGuide ? 'guide' : 'precis' }}
                 className="smp-btn-explore"
                 style={{
                   background: combo.accentColor || '#064e3b',
@@ -1395,14 +1379,6 @@ export default function StudyMaterialsPage() {
                 <li className="smp-why-item">
                   <div className="smp-why-icon-wrap"><Lightbulb size={13} /></div>
                   <span>Easy language with examples</span>
-                </li>
-                <li className="smp-why-item">
-                  <div className="smp-why-icon-wrap"><CheckSquare size={13} /></div>
-                  <span>Chapter-wise practice questions</span>
-                </li>
-                <li className="smp-why-item">
-                  <div className="smp-why-icon-wrap"><BarChart2 size={13} /></div>
-                  <span>Previous year paper analysis</span>
                 </li>
                 <li className="smp-why-item">
                   <div className="smp-why-icon-wrap"><GraduationCap size={13} /></div>

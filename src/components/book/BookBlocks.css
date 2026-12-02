@@ -619,7 +619,23 @@
 }
 
 /* Comparison Table special styling */
-:where(.reader-theme-container) .bk-comparison-table .bk-table th:first-child { background-color: var(--reader-heading); }
+:where(.reader-theme-container) .bk-comparison-table .bk-table th:first-child {
+  background-color: var(--reader-heading);
+  color: #ffffff;
+}
+
+/* Drop-cap styling for the opening paragraph of each new chapter */
+:where(.reader-theme-container) .bk-blocks-container > .bk-paragraph:first-of-type::first-letter,
+:where(.reader-theme-container) .pr-page-inner .bk-chapter-header + .bk-paragraph::first-letter {
+  font-family: var(--reader-dropcap-font, var(--reader-heading-font, Georgia, serif));
+  float: left;
+  font-size: 3.1em;
+  line-height: 0.85;
+  padding-right: 0.12em;
+  padding-top: 0.06em;
+  font-weight: 800;
+  color: var(--reader-accent, var(--reader-heading, #064e3b));
+}
 
 /* AI Enrichment Loading State */
 :where(.reader-theme-container) .bk-enriching {

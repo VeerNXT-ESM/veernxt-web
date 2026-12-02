@@ -7,6 +7,7 @@ export const profiles = [
   { id: 'agniveer_serving', label: 'Serving Agniveer' },
   { id: 'agniveer_released', label: 'Released Agniveer' },
   { id: 'ex_serviceman', label: 'Ex-serviceman' },
+  { id: 'ex_capf', label: 'Ex-CAPF personnel' },
   { id: 'serving', label: 'Serving personnel' },
   { id: 'widow_nok', label: 'Widow / NOK' },
   { id: 'family_member', label: 'Defence family member' },
@@ -25,6 +26,13 @@ export const profileFieldsConfig = {
     { id: 'ppoAvailable', label: 'PPO (Pension Payment Order) available?', type: 'yesno' },
     { id: 'sparshAccess', label: 'SPARSH (pension disbursement portal) access?', type: 'yesno' },
     { id: 'echsBeneficiary', label: 'ECHS (Ex-servicemen health scheme) beneficiary?', type: 'yesno' },
+  ],
+  ex_capf: [
+    { id: 'capfForce', label: 'CAPF Force (BSF, CRPF, CISF, ITBP, SSB, AR, NSG)', type: 'text', placeholder: 'e.g. CRPF' },
+    { id: 'releaseYear', label: 'Year of release or retirement', type: 'text', placeholder: 'e.g. 2024' },
+    { id: 'releaseType', label: 'Type of release', type: 'text', placeholder: 'e.g. Superannuation, VRS, Medical' },
+    { id: 'serviceDuration', label: 'Service duration', type: 'text', placeholder: 'e.g. 18 years' },
+    { id: 'ppoAvailable', label: 'PPO / Pension papers available?', type: 'yesno' },
   ],
   agniveer_serving: [
     { id: 'enrolmentDate', label: 'Date of enrolment', type: 'text', placeholder: 'e.g. Jan 2023' },

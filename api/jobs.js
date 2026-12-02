@@ -13,17 +13,55 @@ const cache = {
   v2: { data: null, timestamp: 0, promise: null },
 };
 
+const THIRD_PARTY_ORGS = new Set([
+  'adda247', 'adda', 'sarkari job portal', 'sarkari officer',
+  'freejobalert', 'freejobalert.com', 'indiagovtexam', 'indiagovtexam.com',
+  'sarkari result', 'sarkariresult'
+]);
+
+const NON_JOB_TITLE_RE = /\b(syllabus|answer\s*key|score\s*card|result\s*20\d\d|result\s+out|result\s+released|admit\s*card|cut\s*off|merit\s*list)\b/i;
+
+function isValidJobListing(job) {
+  const title = (job.title || '').trim();
+  if (!title) return false;
+  if (/^freejobalert(\.com)?$/i.test(title)) return false;
+  if (NON_JOB_TITLE_RE.test(title)) return false;
+  return true;
+}
+
+function inferCareerTrack(job) {
+  const title = `${job.title || ''} ${job.conducting_body || ''}`.toLowerCase();
+  if (/\b(aiims|norcet|nursing\s*officer|staff\s*nurse|medical\s*officer|pharmacist|doctor|mbbs|anm|gnm|health)\b/.test(title)) return 'NURSING';
+  if (/\b(agniveervayu|agniveer|indian\s*navy|indian\s*army|indian\s*air\s*force|nda|cds|afcat)\b/.test(title)) return 'DEFENCE';
+  if (/\b(itbp|bsf|crpf|cisf|ssb|assam\s*rifles|police|constable|sub[\s-]*inspector|capf)\b/.test(title)) return 'POLICE_CAPF';
+  if (/\b(isro|drdo|barc|engineer|b\.?tech|gate|je\b|junior\s*engineer)\b/.test(title)) return 'ENGINEERING';
+  if (/\b(rrb|railway|ntpc|alp\b|rpf)\b/.test(title)) return 'RAILWAYS';
+  if (/\b(ssc|cgl|chsl|mts|cpo|stenographer)\b/.test(title)) return 'SSC';
+  if (/\b(teacher|teaching|tet|ctet|ptet|pgt|tgt|prt|lecturer|professor|assistant\s*professor)\b/.test(title)) return 'TEACHING';
+  if (/\b(ibps|sbi|rbi|nabard|bank|apprentice.*bank|credit\s*officer|po\b|clerk.*bank)\b/.test(title)) return 'BANKING';
+  return job.career_track || null;
+}
+
 function extractCompany(job) {
-  const cb = job.conducting_body;
-  if (cb && !['Adda247', 'Sarkari Job Portal', 'FreeJobAlert'].includes(cb)) {
+  const cb = (job.conducting_body || '').trim();
+  if (cb && !THIRD_PARTY_ORGS.has(cb.toLowerCase())) {
     return sanitizeBody(cb, job.title || '');
   }
   return extractBodyFromTitle(job.title || '');
 }
 
 function sanitizeBody(body, title = '') {
-  if (typeof body === 'string' && body.trim().length > 0 && body.trim().length < 80 && !body.includes('\n') && !body.toLowerCase().includes('name of post')) {
-    return body.trim();
+  if (typeof body === 'string') {
+    const trimmed = body.trim();
+    if (
+      trimmed.length > 0 &&
+      trimmed.length < 80 &&
+      !trimmed.includes('\n') &&
+      !trimmed.toLowerCase().includes('name of post') &&
+      !THIRD_PARTY_ORGS.has(trimmed.toLowerCase())
+    ) {
+      return trimmed;
+    }
   }
   return extractBodyFromTitle(title);
 }
@@ -102,14 +140,14 @@ async function queryLegacyJobs() {
     throw error;
   }
 
-  return (data || []).map(job => ({
+  return (data || []).filter(isValidJobListing).map(job => ({
     ...job,
     id: job.job_id,
     title: job.title,
-    body: job.lc_exams?.lc_conducting_bodies?.name || job.exams?.conducting_body || extractCompany(job),
+    body: sanitizeBody(job.lc_exams?.lc_conducting_bodies?.name || job.exams?.conducting_body || extractCompany(job), job.title),
     examId: job.lc_exam_id || null,
     examName: job.lc_exams?.name || null,
-    careerTrack: job.career_track || null,
+    careerTrack: inferCareerTrack(job),
     publishedOn: job.published_on,
     lastDate: job.last_date,
     vacancies: job.vacancies,
@@ -168,12 +206,13 @@ async function queryJobsV2() {
     throw error;
   }
 
-  return (data || []).map(job => ({
+  return (data || []).filter(isValidJobListing).map(job => ({
     ...job,
     id: job.job_id || job.id,
     title: job.title,
     body: sanitizeBody(job.conducting_body, job.title),
-    careerTrack: job.career_track || null,
+    examId: job.lc_exam_id || null,
+    careerTrack: inferCareerTrack(job),
     publishedOn: job.published_on,
     lastDate: job.last_date,
     vacancies: job.vacancies,

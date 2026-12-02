@@ -1105,7 +1105,7 @@ export default function CategoryExplorerPortal({
     }
 
     if (urlManualParam === '1') {
-      if (!activeReadingResource?.isManual && selectedExam) {
+      if (selectedExam && (!activeReadingResource?.isManual || (!activeReadingResource?.body && intro?.body))) {
         setActiveReadingResource({
           isManual: true,
           title: intro?.title || `${selectedExam.name} - Official Syllabus & Guide`,
@@ -1580,6 +1580,7 @@ export default function CategoryExplorerPortal({
               <SecureReader
                 resourceId={activeReadingResource.resource_id}
                 isEmbedded={true}
+                isIntroFullPage={/intro/i.test(activeReadingResource?.category || '')}
                 onBack={handleBackFromReader}
               />
             )}

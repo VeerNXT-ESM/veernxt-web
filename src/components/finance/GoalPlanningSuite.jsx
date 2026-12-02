@@ -29,7 +29,7 @@ const iconMap = {
 /**
  * GoalPlanningSuite
  * Standalone VeerNXT fold component for Life Milestones & Goal Planning Tools.
- * Ripped from Mutual Buddy's goalPlanning.html & homepage Goal Creator, and customized for Indian Armed Forces / Agniveers.
+ * Ripped from Mutual Buddy's goalPlanning.html & homepage Goal Creator, and customized for Indian Armed Forces / Veterans.
  * Ready for drop-in implantation into FinancialGuidance.jsx.
  */
 const GoalPlanningSuite = () => {
@@ -64,7 +64,7 @@ const GoalPlanningSuite = () => {
             Let&apos;s Start Creating Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#C5A059] via-[#E6CA65] to-[#D4AF37]">Life Goals.</span>
           </h2>
           <p className="text-gray-300 text-base sm:text-lg leading-relaxed">
-            At VeerNXT, we help defense personnel, veterans, and Agniveers turn dreams into reality. 
+            At VeerNXT, we help defense personnel, veterans, and Veterans turn dreams into reality. 
             Calculate your exact milestones, protect your family with Human Life Value, and map out your SIP wealth journey.
           </p>
         </div>

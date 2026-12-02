@@ -201,7 +201,7 @@ export default function AiFinancialCoach({ profile, corpusAmount, allocation, an
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#FFFFFF', margin: 0 }}>
-                VeerNXT AI Financial Coach
+                VeerNXT Financial Coach
               </h3>
               <span style={{
                 fontSize: '11px',
@@ -267,7 +267,7 @@ export default function AiFinancialCoach({ profile, corpusAmount, allocation, an
         }}>
           <ShieldCheck size={16} color="#166534" style={{ flexShrink: 0 }} />
           <span>
-            <strong>Deterministic Math Verified:</strong> All Rupee amounts and percentages are 100% computed by military financial rules. AI only explains the rationale and provides guidance.
+            <strong>Deterministic Math Verified:</strong> All Rupee amounts and percentages are 100% computed by military financial rules. Your Coach explains the rationale and provides guidance.
           </span>
         </div>
 
@@ -283,7 +283,7 @@ export default function AiFinancialCoach({ profile, corpusAmount, allocation, an
             <div style={{ padding: '30px', textAlign: 'center', color: '#64748B' }}>
               <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 10px auto', color: '#0F3A1A' }} />
               <p style={{ fontSize: '14px', fontWeight: '500' }}>
-                Analyzing your {profile?.name || 'Agniveer'} profile & generating coach guidance...
+                Analyzing your {profile?.name || 'Veteran'} profile & generating coach guidance...
               </p>
             </div>
           ) : (
@@ -296,7 +296,7 @@ export default function AiFinancialCoach({ profile, corpusAmount, allocation, an
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
             <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#0F3A1A', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
               <HelpCircle size={18} color="#C9A84C" />
-              Ask Your AI Coach About This Plan
+              Ask Your Coach About This Plan
             </h4>
             <span style={{ fontSize: '12px', color: '#64748B' }}>Instant, unbiased responses</span>
           </div>

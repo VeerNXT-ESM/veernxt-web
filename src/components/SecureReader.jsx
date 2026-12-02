@@ -62,19 +62,21 @@ function FontSizeControl() {
   );
 }
 
-const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
+const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage = false }) => {
   const params = useParams();
   const id = resourceId || params?.id; // This is now resource_id
   const navigate = useNavigate();
   const location = useLocation();
+  const readerTypeMode = new URLSearchParams(location.search).get('mode') || location.state?.mode || '';
+  const posKey = readerTypeMode ? `${id}_${readerTypeMode}` : id;
   const [resource, setResource] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isRead, setIsRead] = useState(false);
   const [chapters, setChapters] = useState(null);
-  const [tocOpen, setTocOpen] = useState(false); // chapter list drawer (phones/tablets)
+  const [tocOpen, setTocOpen] = useState(false); // chapter list drawer (phones/tablets & paged index)
   const [activeChapterIndex, setActiveChapterIndex] = useState(() => {
     if (lsGet(LS_MODE, 'scroll') === 'scroll') return 0;
-    const pos = readPos(resourceId || params?.id);
+    const pos = readPos(posKey);
     return pos && Number.isInteger(pos.chapter) ? pos.chapter : 0;
   });
   const [effectiveTier, setEffectiveTier] = useState(() => isTesterModeActive() ? 'TESTER' : 'FREE');
@@ -546,12 +548,13 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
   };
 
   // ---- Paged modes (normal / book) ----
-  const isPaged = readerMode !== 'scroll';
+  const isIntroDoc = isIntroFullPage || /intro/i.test(resource?.category || '');
+  const isPaged = !isIntroDoc && readerMode !== 'scroll';
   const pagedItems = React.useMemo(() => {
     if (!isPaged || !activeChapter?.loaded) return [];
     if (isBlocksFormat && activeBlocks) {
       const out = [
-        { key: 'chapter-header', el: <ChapterHeader title={activeChapter?.title} part={activeChapter?.part} order={activeChapterIndex + 1} /> },
+        { key: 'chapter-header', isHeading: true, el: <ChapterHeader title={activeChapter?.title} part={activeChapter?.part} order={activeChapterIndex + 1} /> },
       ];
       // Long lists flow naturally via line-level splitting (`splittable: true`) so items stay
       // in one continuous <ol>/<ul> without artificial block gaps. Very large tables (> 8 rows)
@@ -600,8 +603,8 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
   }, [isPaged, activeChapter, activeBlocks, activeChapterIndex, currentContent, isBlocksFormat]);
 
   const handlePageChange = React.useCallback((page) => {
-    try { localStorage.setItem(`veernxt_reader_pos_${id}`, JSON.stringify({ chapter: activeChapterIndex, page })); } catch { /* ignore */ }
-  }, [id, activeChapterIndex]);
+    try { localStorage.setItem(`veernxt_reader_pos_${posKey}`, JSON.stringify({ chapter: activeChapterIndex, page })); } catch { /* ignore */ }
+  }, [posKey, activeChapterIndex]);
 
   const stepChapter = (dir) => {
     setPagedInitial(dir < 0 ? 'end' : 0);
@@ -627,7 +630,7 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
 
   const pagedInitialPage = (() => {
     if (pagedInitial !== null) return pagedInitial;
-    const pos = readPos(id);
+    const pos = readPos(posKey);
     return pos && pos.chapter === activeChapterIndex && Number.isInteger(pos.page) ? pos.page : 0;
   })();
 
@@ -674,24 +677,22 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
   if (!resource) return (
     <div style={{ padding: '4rem', textAlign: 'center' }}>
       <p style={{ color: '#64748b', marginBottom: '1rem' }}>Document not found.</p>
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          style={{
-            padding: '8px 16px',
-            borderRadius: '9999px',
-            background: '#064e3b',
-            color: '#fff',
-            border: 'none',
-            cursor: 'pointer',
-            fontSize: '13px',
-            fontWeight: 600,
-          }}
-        >
-          Back to Exam Overview
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => (onBack ? onBack() : navigate(location.state?.from || -1))}
+        style={{
+          padding: '8px 16px',
+          borderRadius: '9999px',
+          background: '#064e3b',
+          color: '#fff',
+          border: 'none',
+          cursor: 'pointer',
+          fontSize: '13px',
+          fontWeight: 600,
+        }}
+      >
+        {onBack ? 'Back to Exam Overview' : 'Go Back'}
+      </button>
     </div>
   );
 
@@ -749,17 +750,19 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
             </button>
             <ThemeSwitcher />
             <FontSizeControl />
-            <div className="reader-mode-toggle">
-              <button type="button" onClick={() => setReaderMode('scroll')} className={`reader-mode-btn ${readerMode === 'scroll' ? 'active' : ''}`} title="Continuous scroll">
-                <ScrollText size={14} /> <span>Scroll</span>
-              </button>
-              <button type="button" onClick={() => setReaderMode('normal')} className={`reader-mode-btn ${readerMode === 'normal' ? 'active' : ''}`} title="Page by page (PDF style)">
-                <FileText size={14} /> <span>Normal</span>
-              </button>
-              <button type="button" onClick={() => setReaderMode('book')} className={`reader-mode-btn ${readerMode === 'book' ? 'active' : ''}`} title="Traditional book with page-turn animation">
-                <BookText size={14} /> <span>Traditional</span>
-              </button>
-            </div>
+            {!isIntroDoc && (
+              <div className="reader-mode-toggle">
+                <button type="button" onClick={() => setReaderMode('scroll')} className={`reader-mode-btn ${readerMode === 'scroll' ? 'active' : ''}`} title="Continuous scroll">
+                  <ScrollText size={14} /> <span>Scroll</span>
+                </button>
+                <button type="button" onClick={() => setReaderMode('normal')} className={`reader-mode-btn ${readerMode === 'normal' ? 'active' : ''}`} title="Page by page (PDF style)">
+                  <FileText size={14} /> <span>Normal</span>
+                </button>
+                <button type="button" onClick={() => setReaderMode('book')} className={`reader-mode-btn ${readerMode === 'book' ? 'active' : ''}`} title="Traditional book with page-turn animation">
+                  <BookText size={14} /> <span>Traditional</span>
+                </button>
+              </div>
+            )}
             <div className="nav-action-separator" />
             <button onClick={() => window.print()} className="nav-icon-btn" title="Print" aria-label="Print"><Printer size={16} /></button>
             <button className="nav-icon-btn" title="Share" aria-label="Share"><Share2 size={16} /></button>
@@ -772,6 +775,35 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
 
       {isPaged ? (
         <div className="reader-paged-wrap">
+          {tocOpen && chapters && chapters.length > 1 && (
+            <>
+              <div className="bk-toc-scrim" onClick={() => setTocOpen(false)} aria-hidden="true" style={{ zIndex: 90 }} />
+              <aside
+                className="bk-sidebar open"
+                style={{ position: 'fixed', top: 0, left: 0, bottom: 0, zIndex: 95, maxWidth: '320px', width: '85vw', overflowY: 'auto', background: 'var(--reader-surface, #fff)', boxShadow: '4px 0 24px rgba(0,0,0,0.2)' }}
+              >
+                <div className="bk-sidebar-header">
+                  <BookOpen size={20} style={{ color: '#0f766e', flexShrink: 0 }} />
+                  <h3>Index — {cleanContentTitle(resource.title, resource.exam_name)}</h3>
+                </div>
+                <nav className="bk-toc">
+                  {chapters.map((chap, idx) => {
+                    const chapAccess = canAccessResource(effectiveTier, resource.category, idx);
+                    return (
+                      <button
+                        key={chap.id || idx}
+                        onClick={() => { setPagedInitial(0); setActiveChapterIndex(idx); setTocOpen(false); }}
+                        className={`bk-toc-item ${activeChapterIndex === idx ? 'active' : ''}`}
+                      >
+                        <span className="bk-toc-number">{chapAccess.allowed ? idx + 1 : <Lock size={11} />}</span>
+                        <span className="bk-toc-title">{chap.title}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </aside>
+            </>
+          )}
           {!access.allowed ? lockedOverlay : !activeChapter?.loaded ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
               <RefreshCw className="animate-spin" size={28} color="var(--ios-olive)" />
@@ -800,28 +832,30 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false }) => {
         </div>
       ) : isBlocksFormat ? (
         <div className="bk-reader-layout" style={{ minHeight: 'auto' }}>
-          {tocOpen && <div className="bk-toc-scrim" onClick={() => setTocOpen(false)} aria-hidden="true" />}
-          <aside className={`bk-sidebar ${tocOpen ? 'open' : ''}`} style={{ position: 'sticky', top: '80px', height: 'calc(100vh - 80px)', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', alignSelf: 'flex-start' }}>
-            <div className="bk-sidebar-header">
-              <BookOpen size={20} style={{ color: '#0f766e', flexShrink: 0 }} />
-              <h3>{cleanContentTitle(resource.title, resource.exam_name)}</h3>
-            </div>
-            <nav className="bk-toc">
-              {(chapters || []).map((chap, idx) => {
-                const chapAccess = canAccessResource(effectiveTier, resource.category, idx);
-                return (
-                  <button
-                    key={chap.id || idx}
-                    onClick={() => goToChapter(idx)}
-                    className={`bk-toc-item ${activeChapterIndex === idx ? 'active' : ''}`}
-                  >
-                    <span className="bk-toc-number">{chapAccess.allowed ? idx + 1 : <Lock size={11} />}</span>
-                    <span className="bk-toc-title">{chap.title}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
+          {!isIntroDoc && tocOpen && <div className="bk-toc-scrim" onClick={() => setTocOpen(false)} aria-hidden="true" />}
+          {!isIntroDoc && (
+            <aside className={`bk-sidebar ${tocOpen ? 'open' : ''}`} style={{ position: 'sticky', top: '80px', height: 'calc(100vh - 80px)', maxHeight: 'calc(100vh - 80px)', overflowY: 'auto', alignSelf: 'flex-start' }}>
+              <div className="bk-sidebar-header">
+                <BookOpen size={20} style={{ color: '#0f766e', flexShrink: 0 }} />
+                <h3>{cleanContentTitle(resource.title, resource.exam_name)}</h3>
+              </div>
+              <nav className="bk-toc">
+                {(chapters || []).map((chap, idx) => {
+                  const chapAccess = canAccessResource(effectiveTier, resource.category, idx);
+                  return (
+                    <button
+                      key={chap.id || idx}
+                      onClick={() => goToChapter(idx)}
+                      className={`bk-toc-item ${activeChapterIndex === idx ? 'active' : ''}`}
+                    >
+                      <span className="bk-toc-number">{chapAccess.allowed ? idx + 1 : <Lock size={11} />}</span>
+                      <span className="bk-toc-title">{chap.title}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
+          )}
 
           <main className="bk-main-content">
             <article className="bk-article">

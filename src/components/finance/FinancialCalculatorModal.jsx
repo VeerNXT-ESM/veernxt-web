@@ -393,7 +393,7 @@ const FinancialCalculatorModalContent = ({ tool, onClose }) => {
                   <div className="mt-6 p-4 rounded-2xl bg-black/40 border border-[#C5A059]/30 text-xs text-gray-300 space-y-1">
                     <div className="flex items-center gap-1.5 text-[#C5A059] font-bold">
                       <Shield className="w-3.5 h-3.5 shrink-0" />
-                      <span>Why This Matters for Veterans & Agniveers</span>
+                      <span>Why This Matters for Veterans</span>
                     </div>
                     <p className="leading-relaxed text-[11px] sm:text-xs">
                       {tool.militaryRelevance}

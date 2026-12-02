@@ -1,5 +1,5 @@
 /**
- * VeerNXT — Agniveer Financial Profiling Data Module
+ * VeerNXT — Veteran Financial Profiling Data Module
  * 
  * All questionnaire content, profile definitions, allocation plans,
  * and scoring logic extracted from FINANCE1.md and FINANCE2.md.
@@ -10,7 +10,7 @@ export const QUESTIONS = [
   {
     id: 'q1',
     label: 'Step 1 of 7 — Primary Goal',
-    text: 'What is your primary goal right now, after completing your Agniveer service?',
+    text: 'What is your primary goal right now, after completing your Veteran service?',
     sub: 'This is the most important question. Think about what you want to achieve in the next 1–2 years.',
     options: [
       { key: 'A', title: 'Clear a government job exam', sub: 'UPSC, SSC, State PSC, Police, Railways, Defence', profile: 'P1' },
@@ -99,7 +99,7 @@ export const AMOUNT_OPTIONS = [
   { value: 2500000, label: '₹25,00,000+', sub: 'High Corpus Deployment' },
 ];
 
-// ─── 8 Agniveer Investor Profiles ───────────────────────────────
+// ─── 8 Veteran Investor Profiles ───────────────────────────────
 export const PROFILES = {
   P1: {
     name: 'The Government Job Seeker',
@@ -441,13 +441,13 @@ export const FIVE_LAWS = [
   'Never stop the SIP — no matter how small — always.',
 ];
 
-// ─── The 5 Things an Agniveer Must Never Do ─────────────────────
+// ─── The 5 Things a Veteran Must Never Do ───────────────────────
 export const GOLDEN_RULES = [
   { title: 'Never put corpus into a chit fund', desc: 'No matter how trusted the organiser. Chit funds are unregulated.' },
   { title: 'Never buy land or property immediately', desc: 'Real estate is illiquid and ties up your entire corpus in one asset.' },
-  { title: 'Never buy LIC endowment or money-back plan as investment', desc: 'These give 4–5% returns. Inflation is 6%. You lose money in real terms.' },
-  { title: 'Never lend corpus to anyone', desc: 'Not to friends, family, or fellow Agniveers. You cannot control or liquidate it.' },
-  { title: 'Never invest in crypto or forex trading', desc: '90% of retail traders lose money. Your Seva Nidhi took 4 years to earn.' },
+  { title: 'Never mix insurance with low-return investment plans', desc: 'Traditional endowment or money-back policies yield 4–5% while inflation is 6%+. Keep protection and wealth-building separate.' },
+  { title: 'Never lend corpus to anyone', desc: 'Not to friends, family, or fellow Veterans. You cannot control or liquidate it.' },
+  { title: 'Never invest in crypto or forex trading', desc: '90% of retail traders lose money. Protect your hard-earned service corpus.' },
 ];
 
 // ─── WhatsApp Handoff ───────────────────────────────────────────
