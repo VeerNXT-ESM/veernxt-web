@@ -179,5 +179,9 @@ export default async function handler(req, res) {
     const { default: handleFinanceCoach } = await import('../_lib/financeCoach.js');
     return handleFinanceCoach(req, res);
   }
+  if (fn === 'quiz-analytics') {
+    const { default: handleQuizAnalytics } = await import('../_lib/quizAnalytics.js');
+    return handleQuizAnalytics(req, res);
+  }
   return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown v1 endpoint.' } });
 }

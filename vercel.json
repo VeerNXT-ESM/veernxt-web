@@ -12,6 +12,7 @@
     { "source": "/api/admin/content-writes", "destination": "/api/admin/misc?fn=content-writes" },
     { "source": "/api/admin/auth", "destination": "/api/admin/misc?fn=auth" },
     { "source": "/api/jobs-v2", "destination": "/api/jobs?source=v2" },
+    { "source": "/api/quiz-analytics", "destination": "/api/v1/router?fn=quiz-analytics" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
