@@ -333,8 +333,45 @@ const ProfilingResults = () => {
             setRawProfile(resolvedProfileData);
             setEffectiveTier(isTesterModeActive() ? 'TESTER' : getEffectiveTier(profile.subscription_tier, profile.subscription_expires_at));
 
+            if (!resolvedRecs.length && profile.raw_profile_data) {
+              try {
+                const refreshRes = await axios.post('/api/profile/recommend?topN=10', {
+                  ...profile.raw_profile_data,
+                  priorityTracks: profile.raw_profile_data.careerPreferences || [],
+                }, {
+                  headers: { Authorization: `Bearer ${currentSession.access_token}` },
+                });
+                if (refreshRes.data?.ok && Array.isArray(refreshRes.data.recommendations)) {
+                  resolvedRecs = refreshRes.data.recommendations;
+                  if (refreshRes.data.summary?.overall_match_score != null) {
+                    resolvedScore = Math.round(refreshRes.data.summary.overall_match_score);
+                  }
+                }
+              } catch (_) {
+                // Fallback to stored recommendations if live recompute fails
+              }
+            }
             if (!resolvedRecs.length && Array.isArray(profile.recommendations)) {
               resolvedRecs = profile.recommendations;
+            }
+            // If loaded from DB (no fresh location.state) and recommendations are missing or don't reflect current careerPreferences, refresh once
+            const prefs = profile.raw_profile_data?.careerPreferences;
+            const hasMatchingPrefRec = Array.isArray(prefs) && prefs.length > 0 && resolvedRecs.some((r) => prefs.includes(r.career_track));
+            if (!location.state?.recommendations?.length && profile.raw_profile_data && (!resolvedRecs.length || (Array.isArray(prefs) && prefs.length > 0 && !hasMatchingPrefRec))) {
+              try {
+                const token = currentSession?.access_token;
+                const refreshRes = await axios.post('/api/profile/recommend?topN=10', profile.raw_profile_data, {
+                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                });
+                if (refreshRes.data?.ok && Array.isArray(refreshRes.data.recommendations)) {
+                  resolvedRecs = refreshRes.data.recommendations;
+                  if (refreshRes.data.summary?.overall_match_score != null) {
+                    resolvedScore = Math.round(refreshRes.data.summary.overall_match_score);
+                  }
+                }
+              } catch (refreshErr) {
+                console.warn('Auto-refresh recommendations failed:', refreshErr.message);
+              }
             }
             if (resolvedScore == null && profile.veer_score != null) {
               resolvedScore = profile.veer_score;

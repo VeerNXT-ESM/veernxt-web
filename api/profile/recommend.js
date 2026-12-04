@@ -31,6 +31,7 @@ export const profileSchema = Joi.object({
   mobile: Joi.string().pattern(/^[0-9+\-\s]{7,15}$/).required(),
 
   serviceBranch: Joi.string().allow('', null).required(),
+  rank: Joi.string().allow('', null).default(''),
   armCorpsTrade: Joi.string().required(),
   roleAppointment: Joi.string().required(),
   totalServiceDuration: Joi.string().required(),
@@ -253,13 +254,33 @@ function summariseSkillGaps(rejected, userQualification) {
   return gaps.sort((a, b) => b.blockedCount - a.blockedCount).slice(0, 3);
 }
 
+function canonicalizeExamTrack(exam) {
+  const raw = String(exam?.career_track || '').trim().toUpperCase();
+  const hay = `${raw} ${exam?.exam_name || ''} ${exam?.conducting_body || ''}`.toLowerCase();
+  if (raw === 'NURSING' || /\b(nursing|nurse|medical|health|pharma|anm|gnm|cho|aiims|norcet|doctor|mbbs)\b/.test(hay)) return 'NURSING';
+  if (raw === 'POLICE_CAPF' || /\b(police|constable|sub[\s-]*inspector|capf|cisf|crpf|bsf|itbp|ssb|assam\s*rifles|jail|prison|home\s*guard|enforcement)\b/.test(hay)) return 'POLICE_CAPF';
+  if (raw === 'DEFENCE' || /\b(defence|defense|army|navy|air\s*force|agniveer|nda|cds|afcat|coast\s*guard)\b/.test(hay)) return 'DEFENCE';
+  if (raw === 'RAILWAYS' || /\b(railway|railways|rrb|rpf|ntpc|alp)\b/.test(hay)) return 'RAILWAYS';
+  if (raw === 'BANKING' || /\b(bank|banking|ibps|sbi|rbi|nabard|insurance|lic|nicl|niacl|finance\s*service)\b/.test(hay)) return 'BANKING';
+  if (raw === 'SSC' || /\b(ssc|staff\s*selection)\b/.test(hay)) return 'SSC';
+  if (raw === 'TEACHING' || /\b(teach|teacher|tet|ctet|pgt|tgt|prt|education\s*service|school\s*education|lecturer|professor|ugc\s*net)\b/.test(hay)) return 'TEACHING';
+  if (raw === 'ENGINEERING' || /\b(engineer|engineering|technical\s*service|isro|drdo|barc|gate|je\b|junior\s*engineer|it\s*service)\b/.test(hay)) return 'ENGINEERING';
+  if (raw === 'PSU' || /\b(psu|public\s*sector\s*undertaking|maharatna|navratna|miniratna|bhel|ongc|ntpc\s*ltd|gail|sail|iocl)\b/.test(hay)) return 'PSU';
+  if (raw === 'JUDICIARY' || /\b(judic|judicial|high\s*court|civil\s*judge|magistrate|legal)\b/.test(hay)) return 'JUDICIARY';
+  if (raw === 'METRO' || /\b(metro|dmrc|bmrc|cmrl|kmrl|nmrc)\b/.test(hay)) return 'METRO';
+  if (raw === 'CIVIL_SERVICES' || /\b(civil\s*service|administrative\s*service|upsc|psc|ias|ips|pcs|state\s*civil)\b/.test(hay)) return 'CIVIL_SERVICES';
+  if (raw === 'AGRICULTURE' || /\b(agricult|forest|horticult|veterinary|animal\s*husbandry|wildlife)\b/.test(hay)) return 'AGRICULTURE';
+  if (raw === 'GROUP_C' || /\b(group\s*[bcd]|class\s*iii|revenue|panchayat|clerk|municipal|secretarial|postal\s*gds)\b/.test(hay)) return 'GROUP_C';
+  if (raw === 'OTHER_GOVT' || /\bother\s*government\b/.test(hay)) return 'OTHER_GOVT';
+  return raw || 'OTHER_GOVT';
+}
+
 function matchesPreferredTrack(exam, preferredTracks = []) {
   if (!Array.isArray(preferredTracks) || preferredTracks.length === 0) return true;
   if (preferredTracks.includes(exam.career_track)) return true;
-  const hay = `${exam.exam_name || ''} ${exam.conducting_body || ''} ${exam.category || ''}`.toLowerCase();
-  if (preferredTracks.includes('JUDICIARY') && /judic|court|civil judge|magistrate/.test(hay)) return true;
-  if (preferredTracks.includes('METRO') && /metro|dmrc|bmrc|cmrl|kmrl|nmrc/.test(hay)) return true;
-  if (preferredTracks.includes('OTHER_GOVT') && exam.career_track === 'STATE_GOVT') return true;
+  const canonical = canonicalizeExamTrack(exam);
+  if (preferredTracks.includes(canonical)) return true;
+  if (preferredTracks.includes('OTHER_GOVT') && (canonical === 'GROUP_C' || canonical === 'OTHER_GOVT' || exam.career_track === 'STATE_GOVT')) return true;
   return false;
 }
 
@@ -270,17 +291,29 @@ function diversify(scored, topN, capPerTrack, preferredTracks = []) {
   const levelCounts = {};
   const hasPrefs = Array.isArray(preferredTracks) && preferredTracks.length > 0;
 
-  // Pass 1: Prioritize exams matching the candidate's selected career tracks
+  // Pass 1: Round-robin across each selected career track so every preference
+  // gets fair representation (instead of one high-scoring track taking all slots)
   if (hasPrefs) {
-    for (const row of scored) {
-      if (!matchesPreferredTrack(row.exam, preferredTracks)) continue;
-      const t = row.exam.career_track;
-      const lvl = row.exam.level || 'central';
-      if ((levelCounts[lvl] || 0) >= Math.max(levelCap, topN - 1)) continue;
-      out.push(row);
-      trackCounts[t] = (trackCounts[t] || 0) + 1;
-      levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
-      if (out.length >= topN) break;
+    const chosen = new Set();
+    const buckets = preferredTracks.map((pref) =>
+      scored.filter((row) => matchesPreferredTrack(row.exam, [pref]))
+    );
+    let added = true;
+    while (out.length < topN && added) {
+      added = false;
+      for (const bucket of buckets) {
+        const nextRow = bucket.find((r) => !chosen.has(r.exam.exam_id));
+        if (nextRow) {
+          out.push(nextRow);
+          chosen.add(nextRow.exam.exam_id);
+          const t = nextRow.exam.career_track;
+          const lvl = nextRow.exam.level || 'central';
+          trackCounts[t] = (trackCounts[t] || 0) + 1;
+          levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
+          added = true;
+          if (out.length >= topN) break;
+        }
+      }
     }
   }
 

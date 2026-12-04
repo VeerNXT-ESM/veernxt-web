@@ -330,17 +330,18 @@ const Profiling = () => {
       const token = session?.access_token;
 
       const dob = (formData.dobYear && formData.dobMonth && formData.dobDay)
-        ? `${formData.dobYear}-${formData.dobMonth}-${formData.dobDay}`
+        ? `${formData.dobYear}-${String(formData.dobMonth).padStart(2, '0')}-${String(formData.dobDay).padStart(2, '0')}`
         : (formData.dateOfBirth ? formData.dateOfBirth.split('T')[0] : null);
 
-      const dur = (formData.serviceYears || formData.serviceMonths)
+      const dur = (formData.serviceYears !== '' || formData.serviceMonths !== '')
         ? `${formData.serviceYears || 0} years ${formData.serviceMonths || 0} months`
         : (formData.totalServiceDuration || '4 years 0 months');
 
-      const recommendResponse = await axios.post('/api/profile/recommend', {
+      const recommendResponse = await axios.post('/api/profile/recommend?topN=10', {
         ...formData,
         dateOfBirth: dob,
         totalServiceDuration: dur,
+        priorityTracks: formData.careerPreferences || [],
         heightCm: parseInt(formData.heightCm) || 170,
         weightKg: formData.weightKg ? parseInt(formData.weightKg) : null,
         chestCm: formData.chestCm ? parseInt(formData.chestCm) : null,

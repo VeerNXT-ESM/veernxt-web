@@ -40,6 +40,9 @@ const FORM_CODE_TO_BUCKET = {
   FIRE:           'STATE_GOVT',
   GROUP_C:        'STATE_GOVT',
   GROUP_D:        'STATE_GOVT',
+  JUDICIARY:      'STATE_GOVT',
+  METRO:          'CENTRAL_GOVT',
+  OTHER_GOVT:     'STATE_GOVT',
   // Banking / PSU tracks
   BANKING:        'BANKING_PSU',
   INSURANCE:      'BANKING_PSU',
@@ -84,8 +87,26 @@ export function scoreExam(profile, exam, options = {}) {
     add(breakdown, 'ex_servicemen_quota', W.EX_SERVICEMEN_TRACK_BONUS);
   }
 
-  // 2. Priority track bonus (user-selected focus areas)
-  if (priorityTracks.includes(exam.career_track)) {
+  // 2. Priority track bonus (user-selected focus areas — match both raw & canonicalized track)
+  const rawTrack = String(exam.career_track || '').toUpperCase();
+  const trackText = `${rawTrack} ${exam.exam_name || ''} ${exam.conducting_body || ''}`.toLowerCase();
+  const matchesPriority = priorityTracks.includes(rawTrack) || priorityTracks.some((pt) => {
+    if (pt === 'NURSING') return /\b(nursing|nurse|medical|health|pharma|anm|gnm|cho|aiims|norcet)\b/.test(trackText);
+    if (pt === 'POLICE_CAPF') return /\b(police|constable|capf|cisf|crpf|bsf|itbp|ssb|jail|prison)\b/.test(trackText);
+    if (pt === 'DEFENCE') return /\b(defence|defense|army|navy|air\s*force|agniveer|nda|cds|afcat)\b/.test(trackText);
+    if (pt === 'RAILWAYS') return /\b(railway|railways|rrb|rpf|ntpc)\b/.test(trackText);
+    if (pt === 'BANKING') return /\b(bank|banking|ibps|sbi|rbi|nabard|insurance)\b/.test(trackText);
+    if (pt === 'TEACHING') return /\b(teach|teacher|tet|ctet|pgt|tgt|prt|education|lecturer)\b/.test(trackText);
+    if (pt === 'ENGINEERING') return /\b(engineer|engineering|technical|isro|drdo|barc|gate)\b/.test(trackText);
+    if (pt === 'PSU') return /\b(psu|public\s*sector\s*undertaking|maharatna|navratna)\b/.test(trackText);
+    if (pt === 'JUDICIARY') return /\b(judic|judicial|high\s*court|civil\s*judge)\b/.test(trackText);
+    if (pt === 'METRO') return /\b(metro|dmrc|bmrc|cmrl|kmrl)\b/.test(trackText);
+    if (pt === 'CIVIL_SERVICES') return /\b(civil\s*service|administrative|upsc|psc|state\s*civil)\b/.test(trackText);
+    if (pt === 'AGRICULTURE') return /\b(agricult|forest|horticult|veterinary)\b/.test(trackText);
+    if (pt === 'GROUP_C') return /\b(group\s*[bcd]|revenue|panchayat|clerk|municipal|postal)\b/.test(trackText);
+    return false;
+  });
+  if (matchesPriority) {
     add(breakdown, 'priority_track', W.PRIORITY_TRACK_BONUS);
   }
 

@@ -849,6 +849,86 @@ export function getRecommendedCivilianRoles(profile = {}) {
     },
   ];
 
+  const prefs = Array.isArray(profile.careerPreferences) ? profile.careerPreferences : [];
+  if (prefs.includes('NURSING')) {
+    roles.unshift(
+      {
+        id: 'role-med-hospital-ops',
+        title: 'Hospital Operations & Emergency Care Coordinator',
+        company: 'AIIMS / ESIC / Corporate Healthcare Networks',
+        career_track: 'NURSING',
+        location: loc,
+        salary: '₹4.2L – ₹7.2L / year',
+        matchScore: 95,
+        reason: 'Matches your Healthcare & Medical preference and military medical/paramedic discipline.',
+        tags: ['Healthcare & Medical', 'Emergency Care', 'Hospital Ops'],
+      },
+      {
+        id: 'role-med-nursing-officer',
+        title: 'Nursing Officer / Clinical Supervisor',
+        company: 'Central Govt Hospitals, CGHS & ECHS Polyclinics',
+        career_track: 'NURSING',
+        location: 'All India / State Health',
+        salary: '₹4.8L – ₹8.5L / year',
+        matchScore: 94,
+        reason: 'Direct clinical & trauma care alignment with Healthcare & Medical preference.',
+        tags: ['ECHS / CGHS', 'Clinical Care', 'Govt Medical'],
+      }
+    );
+  }
+  if (prefs.includes('BANKING')) {
+    roles.push({
+      id: 'role-banking-esm',
+      title: 'Bank Clerical / Specialist Security & Officer Cadre',
+      company: 'SBI, IBPS Public Sector Banks & RBI',
+      career_track: 'BANKING',
+      location: loc,
+      salary: '₹4.5L – ₹8.0L / year',
+      matchScore: 94,
+      reason: 'Dedicated 14.5% ESM reservation in PSU bank clerical & security officer cadres.',
+      tags: ['14.5% ESM Quota', 'Banking & Finance', 'Age Relaxation'],
+    });
+  }
+  if (prefs.includes('TEACHING')) {
+    roles.push({
+      id: 'role-teaching-pref',
+      title: 'Trained Graduate / Primary Teacher & Academic Coordinator',
+      company: 'KVS, NVS, Sainik Schools & State Education Boards',
+      career_track: 'TEACHING',
+      location: loc,
+      salary: '₹4.2L – ₹7.5L / year',
+      matchScore: 92,
+      reason: 'Matches your Teaching & Education preference with instructional leadership.',
+      tags: ['KVS / NVS', 'Education', 'ESM Friendly'],
+    });
+  }
+  if (prefs.includes('METRO')) {
+    roles.push({
+      id: 'role-metro-ops',
+      title: 'Metro Station Controller & Operations Supervisor',
+      company: 'DMRC & State Metro Rail Corporations',
+      career_track: 'METRO',
+      location: loc,
+      salary: '₹4.5L – ₹7.0L / year',
+      matchScore: 92,
+      reason: 'Matches your Metro career preference and disciplined shift operations background.',
+      tags: ['Metro Rail', 'Operations Control', 'Safety'],
+    });
+  }
+  if (prefs.includes('JUDICIARY')) {
+    roles.push({
+      id: 'role-judiciary-admin',
+      title: 'Court Administration & Legal Liaison Officer',
+      company: 'High Courts, District Courts & Armed Forces Tribunals',
+      career_track: 'JUDICIARY',
+      location: loc,
+      salary: '₹4.5L – ₹7.8L / year',
+      matchScore: 91,
+      reason: 'Matches your Judiciary career preference and administrative discipline.',
+      tags: ['Judiciary', 'Legal Admin', 'Court Services'],
+    });
+  }
+
   const existingIds = new Set(roles.map(r => r.id));
   for (const baseRole of baselinePool) {
     if (roles.length >= 12) break;
@@ -858,7 +938,13 @@ export function getRecommendedCivilianRoles(profile = {}) {
     }
   }
 
-  return roles.sort((a, b) => b.matchScore - a.matchScore).slice(0, 10);
+  // Boost roles whose career_track matches user's selected careerPreferences
+  const boosted = roles.map((r) => {
+    const prefMatch = prefs.some((p) => p === r.career_track || r.career_track?.includes(p));
+    return prefMatch ? { ...r, matchScore: Math.min(99, (r.matchScore || 85) + 6) } : r;
+  });
+
+  return boosted.sort((a, b) => b.matchScore - a.matchScore).slice(0, 10);
 }
 
 /**
