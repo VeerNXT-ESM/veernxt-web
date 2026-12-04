@@ -166,6 +166,7 @@ const JobCard = ({ job, idx, isActive, onSelect, onDismiss, getAvatarColor, calc
 
 const JobDetailPanel = ({
   job, profileData, detailTab, setDetailTab, examAccordionOpen, setExamAccordionOpen,
+  fitPanel, setFitPanel,
   getAvatarColor, calculateDaysAgo, navigate, onBack
 }) => {
   if (!job) {
@@ -1008,6 +1009,8 @@ const JobBoard = () => {
               setDetailTab={setDetailTab}
               examAccordionOpen={examAccordionOpen}
               setExamAccordionOpen={setExamAccordionOpen}
+              fitPanel={fitPanel}
+              setFitPanel={setFitPanel}
               getAvatarColor={getAvatarColor}
               calculateDaysAgo={calculateDaysAgo}
               navigate={navigate}

@@ -947,7 +947,7 @@ const ClientLandingPage = ({
       {/* ── VERIFIED AGNIVEER STRIP ─────────────────────────────── */}
       <div className="verified-strip" role="banner">
         <div className="verified-strip-inner">
-          <p><Award className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Built By Veterans. For Veterans & ESM - <strong>AMFI ARN - 362619</strong> <a href="#quiz-section">Start My Mission Profile →</a></p>
+          <p><Award className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Built By Veterans. For Veterans - <strong>AMFI ARN - 362619</strong> <a href="#quiz-section">Start My Mission Profile →</a></p>
         </div>
       </div>
 
@@ -957,14 +957,14 @@ const ClientLandingPage = ({
           <div className="hero-left">
             <div className="hero-eyebrow" aria-hidden="true">
               <span className="hero-dot"></span>
-              <span className="hero-eyebrow-text">Built By Veterans. For Veterans & ESM</span>
+              <span className="hero-eyebrow-text">Built By Veterans. For Veterans</span>
             </div>
             <h1 className="hero-headline" id="hero-headline">
               The parade is over.<br />
               Your <em>second mission</em><br />
               starts here.
             </h1>
-            <p className="hero-hindi" lang="hi" aria-label="Sewa se samriddh kal ki or">सेवा से समृद्ध कल की ओर</p>
+            <p className="hero-hindi" lang="hi" aria-label="Seva se samriddh kal ki or">सेवा से समृद्ध कल की ओर</p>
             <p className="hero-sub">
               You wore the uniform. You served this Nation with Honour.<br />
               VeerNXT exists to make sure that same commitment now builds you
@@ -982,14 +982,14 @@ const ClientLandingPage = ({
             <div className="hero-trust" aria-label="Trust signals">
               <span className="trust-item"><Shield className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> AMFI ARN - 362619</span>
               <span className="trust-item"><Building2 className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Execution via Prudent (BSE/NSE Listed)</span>
-              <span className="trust-item"><CheckCircle2 className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Zero cost to Veteran &amp; ESM</span>
+              <span className="trust-item"><CheckCircle2 className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Zero cost to Veterans</span>
             </div>
           </div>
 
           <div className="hero-right" aria-hidden="true">
             <div className="stat-card" style={{ background: 'linear-gradient(135deg, rgba(201,168,76,0.15), rgba(26,92,42,0.25))', border: '1px solid var(--gold)' }}>
               <div className="stat-card-num" style={{ fontSize: '26px' }}>₹10L | ₹25L | ₹50L | ₹1Cr</div>
-              <div className="stat-card-label" style={{ fontWeight: 700, color: 'var(--gold)' }}>Sewa Nidhi • Gratuity • Pension • Savings</div>
+              <div className="stat-card-label" style={{ fontWeight: 700, color: 'var(--gold)' }}>Seva Nidhi • Gratuity • Pension • Savings</div>
               <div className="stat-card-sub">VeerNXT helps you to deploy it right and work as hard as you did</div>
             </div>
             <div className="stat-grid">
@@ -1131,7 +1131,7 @@ const ClientLandingPage = ({
             <div className="pstep" role="listitem">
               <div className="pstep-num">2</div>
               <div className="pstep-label">Match</div>
-              <div className="pstep-sub">Mapped to 1 of 8 Veteran/ESM profiles</div>
+              <div className="pstep-sub">Mapped to 1 of 8 Veteran profiles</div>
               <div className="pstep-arrow" aria-hidden="true"></div>
             </div>
             <div className="pstep" role="listitem">
@@ -1230,7 +1230,7 @@ const ClientLandingPage = ({
           <p className="section-sub">
             {phase === PHASE.RESULT && "Unbiased, military-tailored investment breakdown based on your responses."}
             {phase === PHASE.SUBMITTED && "A VeerNXT financial consultant will reach out within 24 hours to create your detailed plan."}
-            {(phase !== PHASE.RESULT && phase !== PHASE.SUBMITTED) && "Answer 7 simple questions to unlock your custom asset allocation. Free permanently for Veterans & ESMs."}
+            {(phase !== PHASE.RESULT && phase !== PHASE.SUBMITTED) && "Answer 7 simple questions to unlock your custom asset allocation. Free permanently for Veterans."}
           </p>
 
           <div style={{ marginTop: '32px' }}>
@@ -1272,7 +1272,7 @@ const ClientLandingPage = ({
         <div className="container">
           <div className="section-eyebrow" style={{ color: 'var(--gold)' }}>Community</div>
           <h2 className="section-headline section-headline-white" id="community-headline">You are not walking this road alone.</h2>
-          <p className="section-sub section-sub-white">Thousands of Veterans and ESMs across India are making the same transition.</p>
+          <p className="section-sub section-sub-white">Thousands of Veterans across India are making the same transition.</p>
 
           <div className="community-strip">
             <div>
@@ -1295,7 +1295,7 @@ const ClientLandingPage = ({
       <section className="section seva-section" id="seva-dividend" aria-labelledby="seva-headline">
         <div className="container">
           <div className="section-eyebrow" style={{ color: 'var(--gold)' }}>Our Core Ethos</div>
-          <h2 className="section-headline section-headline-white" id="seva-headline">Sewa Labh / Reward</h2>
+          <h2 className="section-headline section-headline-white" id="seva-headline">Seva Labh / Reward</h2>
           <div className="seva-sub-head" style={{ color: 'rgba(255,255,255,0.9)', fontStyle: 'italic', marginBottom: '28px' }}>
             "Standing orders from Day One were granted. VeerNXT was built on one standing order — this platform would never profit from soldiers."
           </div>
@@ -1304,7 +1304,7 @@ const ClientLandingPage = ({
             <div className="seva-intro-text">
               <p>Everything you invest goes back to you — because it was always yours. We simply make sure it finds its way back.</p>
               <p style={{ marginTop: '14px' }}>
-                We do not call this generosity. We call it <strong>Sewa Labh / Reward</strong> because the soldier community was always owed everything in return.
+                We do not call this generosity. We call it <strong>Seva Labh / Reward</strong> because the soldier community was always owed everything in return.
               </p>
             </div>
             <div className="seva-pull-quote-wrap">
@@ -1347,7 +1347,7 @@ const ClientLandingPage = ({
               <div className="seva-step-top">
                 <div className="seva-step-num">Step 3</div>
                 <div className="seva-step-icon" aria-hidden="true"><Sparkles className="w-8 h-8 text-[#C9A84C]" /></div>
-                <div className="seva-step-title">Sewa Labh / Reward</div>
+                <div className="seva-step-title">Seva Labh / Reward</div>
                 <div className="seva-step-body">
                   The platform funds scholarships, emergency grants and transition support for the community.
                 </div>
@@ -1356,9 +1356,9 @@ const ClientLandingPage = ({
             </div>
           </div>
 
-          {/* Sewa Labh / Reward Core Principles */}
+          {/* Seva Labh / Reward Core Principles */}
           <div className="seva-commitments" style={{ marginTop: '48px' }}>
-            <span className="section-eyebrow" style={{ marginBottom: 0 }}>Sewa Labh / Reward</span>
+            <span className="section-eyebrow" style={{ marginBottom: 0 }}>Seva Labh / Reward</span>
             <div style={{ marginTop: '16px' }}>
               <div className="seva-commit-item">
                 <div className="seva-commit-num">1</div>
@@ -1381,7 +1381,7 @@ const ClientLandingPage = ({
               <div className="seva-commit-item">
                 <div className="seva-commit-num">4</div>
                 <div className="seva-commit-body">
-                  <strong>We do not call this generosity. We call it Sewa Labh / Reward.</strong>
+                  <strong>We do not call this generosity. We call it Seva Labh / Reward.</strong>
                 </div>
               </div>
               <div className="seva-commit-item">
@@ -1448,7 +1448,7 @@ const ClientLandingPage = ({
                   Company Operating Base (COB) #227
                 </h3>
                 <p style={{ fontSize: '14px', color: 'var(--c-ink-4, #666)', marginBottom: '28px' }}>
-                  Dedicated financial transition mentorship for Veterans, ESM, and Armed Forces Personnel.
+                  Dedicated financial transition mentorship for Veterans and Armed Forces Personnel.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

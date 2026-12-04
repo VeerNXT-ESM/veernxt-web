@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import axios from 'axios';
@@ -9,7 +9,7 @@ import {
   FileText, PlayCircle, Sparkles, ArrowRight, RefreshCw,
   Compass, ListChecks, AlertCircle, CheckCircle2, Rocket,
   Zap, Calendar, Users, Shield, GraduationCap, Building2,
-  BookOpen, ChevronDown, ChevronUp, Layers, TrendingUp,
+  BookOpen, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Layers, TrendingUp,
 } from 'lucide-react';
 import { getProfilingInsights, getTransferableSkills } from '../lib/profilingInsights';
 import {
@@ -231,6 +231,11 @@ const ProfilingResults = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [recommendations, setRecommendations] = useState([]);
+  const examsScrollRef = useRef(null);
+  const scrollExamsBy = (dir) => {
+    if (!examsScrollRef.current) return;
+    examsScrollRef.current.scrollBy({ left: dir * 460, behavior: 'smooth' });
+  };
   const [veerScore, setVeerScore] = useState(null);
   const [fullName, setFullName] = useState('');
   const [rawProfile, setRawProfile] = useState(null);
@@ -980,13 +985,25 @@ const ProfilingResults = () => {
                 Filtered by your age, qualification ({qualification}), physical standards, and Ex-Servicemen quota rules.
               </p>
             </div>
-            <Link to="/learning-center" className="pr-link-all">
-              Browse Full Exam Catalog <ArrowRight size={14} />
-            </Link>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+              {topExams.length > 1 && (
+                <div className="pr-scroll-controls" aria-label="Scroll exam recommendations">
+                  <button type="button" className="pr-scroll-btn" onClick={() => scrollExamsBy(-1)} aria-label="Scroll left">
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button type="button" className="pr-scroll-btn" onClick={() => scrollExamsBy(1)} aria-label="Scroll right">
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+              <Link to="/learning-center" className="pr-link-all">
+                Browse Full Exam Catalog <ArrowRight size={14} />
+              </Link>
+            </div>
           </div>
 
           {topExams.length > 0 ? (
-            <div className="pr-exams-grid">
+            <div className="pr-exams-grid" ref={examsScrollRef}>
               {topExams.map((rec, idx) => {
                 const examKey = rec.exam_id || rec.lc_exam_id || idx;
                 const basePct = Math.min(95, Math.max(78, Math.round((rec.score || 88) * 0.92 - idx * 1.5 + (rec.breakdown ? Object.keys(rec.breakdown).length * 0.4 : 0))));
@@ -1145,7 +1162,7 @@ const ProfilingResults = () => {
             <div className="pr-launch-icon"><Award size={22} /></div>
             <div className="pr-launch-body">
               <h4>Seva Nidhi &amp; Corpus Planner</h4>
-              <p>Get a customized Rupee-level allocation plan and AI Financial Coach briefing.</p>
+              <p>Get a customized Rupee-level allocation plan and Financial Coach briefing.</p>
             </div>
             <ArrowRight size={18} className="pr-launch-arrow" />
           </Card>
@@ -1907,13 +1924,41 @@ const ProfilingResults = () => {
           opacity: 0.92;
         }
 
-        /* ─── TOP 10 EXAMS 2-COLUMN GRID ─── */
+        /* ─── TOP 10 EXAMS HORIZONTAL SCROLL CAROUSEL ─── */
+        .pr-scroll-controls {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+        }
+        .pr-scroll-btn {
+          width: 34px;
+          height: 34px;
+          border-radius: 999px;
+          border: 1px solid var(--border);
+          background: var(--surface);
+          color: var(--text-primary);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .pr-scroll-btn:hover {
+          background: var(--surface-alt);
+          border-color: var(--accent, #2e4a1f);
+        }
         .pr-exams-grid {
-          display: grid;
-          grid-template-columns: repeat(2, 1fr);
+          display: flex;
+          flex-direction: row;
           gap: 1.15rem;
+          overflow-x: auto;
+          scroll-snap-type: x mandatory;
+          padding-bottom: 0.75rem;
+          scrollbar-width: thin;
         }
         .pr-exam-card {
+          flex: 0 0 min(440px, 86vw);
+          scroll-snap-align: start;
           background: var(--surface);
           border: 1px solid var(--border);
           border-radius: 16px;

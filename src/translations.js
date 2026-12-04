@@ -36,7 +36,7 @@ export const resources = {
           "btn": "Explore Exams"
         },
         "financial": {
-          "title": "Grow Your Sewa Nidhi",
+          "title": "Grow Your Seva Nidhi",
           "desc": "Smart investment guidance, insurance, loans, mutual funds, entrepreneurship support—maximize your ₹10-12 lakh package.",
           "btn": "Plan Your Finances"
         },

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useBanner, bannerImageStyle } from '../lib/bannerStore';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users, UserPlus, MessageSquare, Search, Briefcase, Award, ArrowRight,
   ShieldCheck, Mail, RefreshCw, AlertCircle, MoreVertical, Menu, X, Lightbulb
@@ -83,6 +83,9 @@ const Network = () => {
   // CMS-managed hero banner (admin > Banners); falls back to the built-in image/text.
   const heroBanner = useBanner('network.hero');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab');
+  const validTabParam = ['veterans', 'recruiters', 'mentors', 'all'].includes(initialTabParam) ? initialTabParam : 'all';
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -92,7 +95,13 @@ const Network = () => {
   const [profiles, setProfiles] = useState({});
   const [actionLoading, setActionLoading] = useState({});
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all'); // 'all' | 'veterans' | 'recruiters' | 'mentors'
+  const [roleFilter, setRoleFilter] = useState(validTabParam); // 'all' | 'veterans' | 'recruiters' | 'mentors'
+
+  useEffect(() => {
+    if (initialTabParam && ['veterans', 'recruiters', 'mentors', 'all'].includes(initialTabParam)) {
+      setRoleFilter(initialTabParam);
+    }
+  }, [initialTabParam]);
   const [messageCount, setMessageCount] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
   const [navOpen, setNavOpen] = useState(false);

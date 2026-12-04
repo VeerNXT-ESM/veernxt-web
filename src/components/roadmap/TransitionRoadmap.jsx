@@ -233,7 +233,7 @@ const STAGES = [
       'Verify score trajectory rises above 78% in repeat tests',
     ],
     actionType: 'link',
-    actionUrl: '/learning-center',
+    actionUrl: '/study-materials',
     actionLabel: 'Review Study Notes for Weak Topics',
   },
   {
@@ -509,39 +509,22 @@ export const TransitionRoadmap = ({
 
           {/* Action & Milestones Checklist Section */}
           <div className="tr-bottom-split">
-            {/* Interactive Checklist */}
+            {/* Plain Milestones List */}
             <div className="tr-checklist-box">
               <div className="tr-checklist-head">
                 <div className="tr-checklist-title">
-                  <CheckCircle2 size={16} /> Actionable Milestones
+                  <Target size={16} /> Actionable Milestones
                 </div>
-                <span className="tr-checklist-progress">
-                  {getStageCompletedCount(currentStage.id)} / {currentStage.checklist.length} Done
-                </span>
               </div>
 
-              <div className="tr-checklist-items">
-                {currentStage.checklist.map((task, tIdx) => {
-                  const isChecked = !!completedItems[`${currentStage.id}_${tIdx}`];
-                  return (
-                    <label
-                      key={tIdx}
-                      className={`tr-check-row ${isChecked ? 'checked' : ''}`}
-                      onClick={() => toggleChecklist(currentStage.id, tIdx)}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {}} // handled by parent label onClick
-                      />
-                      <span className="tr-check-box-fake">
-                        {isChecked && <CheckCircle2 size={14} />}
-                      </span>
-                      <span className="tr-check-label">{task}</span>
-                    </label>
-                  );
-                })}
-              </div>
+              <ul className="tr-milestone-list">
+                {currentStage.checklist.map((task, tIdx) => (
+                  <li key={tIdx} className="tr-milestone-item">
+                    <span className="tr-milestone-bullet" aria-hidden="true" />
+                    <span className="tr-check-label">{task}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* Direct Tool Launch Action Box */}
@@ -1048,6 +1031,31 @@ export const TransitionRoadmap = ({
         .tr-check-row.checked .tr-check-box-fake {
           background: var(--ios-olive, #4b6b32);
           border-color: var(--ios-olive, #4b6b32);
+        }
+
+        .tr-milestone-list {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 0.65rem;
+        }
+
+        .tr-milestone-item {
+          display: flex;
+          align-items: flex-start;
+          gap: 0.65rem;
+          padding: 0.35rem 0.4rem;
+        }
+
+        .tr-milestone-bullet {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: var(--ios-olive, #4b6b32);
+          flex-shrink: 0;
+          margin-top: 6px;
         }
 
         .tr-check-label {

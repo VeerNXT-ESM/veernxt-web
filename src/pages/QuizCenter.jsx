@@ -39,12 +39,16 @@ export default function QuizCenter() {
   const [targetExam, setTargetExam] = useState(null);
   const [allowedSubjectKeys, setAllowedSubjectKeys] = useState(null);
   const [mappedQuizIds, setMappedQuizIds] = useState(null);
-  const [showAll, setShowAll] = useState(false);
   const [userAttempts, setUserAttempts] = useState(new Map());
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const activeSubjectKey = searchParams.get('subject');
   const activeExamId = searchParams.get('exam');
+  const [showAll, setShowAll] = useState(!activeExamId);
+
+  useEffect(() => {
+    setShowAll(!activeExamId);
+  }, [activeExamId]);
 
   useEffect(() => {
     const loadQuizzes = async () => {

@@ -838,7 +838,7 @@ const Dashboard = () => {
                         label={rec.exam_name}
                         conductingBodyName={examThumbnails[rec.exam_id]?.conductingBody}
                         thumbnailSubject={examThumbnails[rec.exam_id]?.thumbnailSubject}
-                        categoryName={rec.category || rec.career_track}
+                        categoryName={examThumbnails[rec.exam_id]?.category || rec.category || rec.career_track}
                         size="sm"
                       />
                       <div className="rec-info">
@@ -883,11 +883,11 @@ const Dashboard = () => {
             </div>
             <div className="category-grid">
               {[
-                { id: 'peers', title: 'Peers', icon: 'S30_peer_network.png', desc: 'Fellow transitioning veterans' },
-                { id: 'mentors', title: 'Mentorship', icon: 'S26_mentor.png', desc: 'Guidance from veterans' },
-                { id: 'recruiters', title: 'Recruiters', icon: 'S29_recruiter.png', desc: 'Direct corporate connections' }
+                { id: 'peers', title: 'Peers', icon: 'S30_peer_network.png', desc: 'Fellow transitioning veterans', to: '/network?tab=veterans' },
+                { id: 'mentors', title: 'Mentorship', icon: 'S26_mentor.png', desc: 'Guidance from veterans', to: '/network?tab=mentors' },
+                { id: 'recruiters', title: 'Recruiters', icon: 'S29_recruiter.png', desc: 'Direct corporate connections', to: '/network?tab=recruiters' }
               ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => navigate('/network')}>
+                <div key={cat.id} className="category-card" onClick={() => navigate(cat.to)}>
                   <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
                   <div className="category-card-content">
                     <h3>{cat.title}</h3>
@@ -910,11 +910,11 @@ const Dashboard = () => {
             </div>
             <div className="category-grid">
               {[
-                { id: 'loans', title: 'Education Loans', icon: 'S32_education_loan.png', desc: 'Low-interest rates' },
-                { id: 'seed', title: 'Start-up Funding', icon: 'S35_business_funding.png', desc: 'Seed capital schemes' },
-                { id: 'pension', title: 'Pension Guidance', icon: 'S36_financial_readiness.png', desc: 'Maximize your benefits' }
+                { id: 'loans', title: 'Education Loans', icon: 'S32_education_loan.png', desc: 'Low-interest rates', searchUrl: 'https://www.google.com/search?q=education+loans+for+indian+veterans+ex+servicemen+agniveers' },
+                { id: 'seed', title: 'Start-up Funding', icon: 'S35_business_funding.png', desc: 'Seed capital schemes', searchUrl: 'https://www.google.com/search?q=startup+funding+mudra+loan+schemes+for+ex+servicemen+veterans+india' },
+                { id: 'pension', title: 'Pension Guidance', icon: 'S36_financial_readiness.png', desc: 'Maximize your benefits', searchUrl: 'https://www.google.com/search?q=sparsh+defence+pension+guidance+ex+servicemen+india' }
               ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => navigate('/financial-guidance')}>
+                <div key={cat.id} className="category-card" onClick={() => window.open(cat.searchUrl, '_blank', 'noopener,noreferrer')}>
                   <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
                   <div className="category-card-content">
                     <h3>{cat.title}</h3>

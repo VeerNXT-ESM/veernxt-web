@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Send, Search, RefreshCw, MessageSquare,
   ShieldCheck, ArrowLeft, Users,
@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 
 const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) => {
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState('');
   const [pendingInvites, setPendingInvites] = useState([]);
   const [inviteBusy, setInviteBusy] = useState({});
   const [invitesOpen, setInvitesOpen] = useState(false);
@@ -427,7 +429,18 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
       <div className="conversations-sidebar-panel">
         {/* Search header bar */}
         <div className="sidebar-top-branding">
-          <span className="brand-title">Messaging</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <button
+              type="button"
+              className="small-action-btn"
+              onClick={() => navigate(-1)}
+              aria-label="Go back"
+              title="Back"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <span className="brand-title">Messaging</span>
+          </div>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <button className="small-action-btn"><MoreHorizontal size={16} /></button>
             <button className="small-action-btn"><Edit3 size={16} /></button>

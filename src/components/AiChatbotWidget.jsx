@@ -36,7 +36,7 @@ const OPTION_META = {
   // Candidate personalized options
   p_career: { icon: Briefcase, color: 'green', desc: 'Build an ATS-ready CV and explore corporate roles' },
   p_exams: { icon: GraduationCap, color: 'gold', desc: 'Government exams, mock tests and PYQs' },
-  p_sewa: { icon: Coins, color: 'blue', desc: 'Plan your Sewa Nidhi corpus and long-term wealth' },
+  p_sewa: { icon: Coins, color: 'blue', desc: 'Plan your Seva Nidhi corpus and long-term wealth' },
   p_legal: { icon: Scale, color: 'purple', desc: 'OROP, SPARSH, ECHS/CSD and legal support' },
   nav_network: { icon: Users, color: 'green', desc: 'Connect with veterans, mentors and recruiters' },
   cat_about: { icon: Info, color: 'red', desc: 'Our mission, services and contact support' },
@@ -46,12 +46,12 @@ const OPTION_META = {
   emp_rank_map: { icon: ArrowLeftRight, color: 'blue', desc: 'Equivalent corporate roles, skills and experience' },
   // Logged-out options
   cat_exams: { icon: GraduationCap, color: 'gold', desc: 'Syllabi, mock tests and past papers' },
-  cat_finance: { icon: Coins, color: 'blue', desc: 'Sewa Nidhi planning frameworks' },
+  cat_finance: { icon: Coins, color: 'blue', desc: 'Seva Nidhi planning frameworks' },
   cat_jobs: { icon: Briefcase, color: 'green', desc: 'ATS CV builder and the job board' },
   g_login: { icon: LogIn, color: 'purple', desc: 'Sign in for guidance personalized to your profile' },
   // Top-level categories (by categoryKey) — used when browsing/answers list all topics
   exams: { icon: GraduationCap, color: 'gold', desc: 'Mock tests, PYQs and exam prep' },
-  finance: { icon: Coins, color: 'blue', desc: 'Sewa Nidhi and wealth planning' },
+  finance: { icon: Coins, color: 'blue', desc: 'Seva Nidhi and wealth planning' },
   legal: { icon: Scale, color: 'purple', desc: 'Pension, OROP and legal aid' },
   jobs: { icon: Briefcase, color: 'green', desc: 'ATS CV and the corporate job board' },
   pricing: { icon: Sparkles, color: 'teal', desc: 'Compare FREE, PLUS and PRO plans' },
@@ -64,7 +64,7 @@ const OPTION_META = {
 const POPULAR_QUESTIONS = [
   'How do I build an ATS resume?',
   'Latest government job notifications',
-  'What is Sewa Nidhi and how to invest?',
+  'What is Seva Nidhi and how to invest?',
   'How can I get legal support for OROP?'
 ];
 
@@ -93,10 +93,10 @@ const CATEGORY_OVERVIEWS = {
     secondaryLabel: 'Browse PYQ Center'
   },
   finance: {
-    title: 'Sewa Nidhi & Wealth Preservation',
-    answer: `**Sewa Nidhi & Wealth Growth Strategy**\n\nProtect and compound your military separation package (**₹10–12 Lakh Agniveer corpus**):\n- **15% Emergency Fund**: High-yield liquid savings & fixed deposits.\n- **55% Wealth Growth**: SEBI-regulated equity mutual funds for 10-15% annual compounding.\n- **20% Capital Protection**: Sovereign Gold Bonds (SGB) & Government Securities.\n- **10% Skill Re-investment**: Certifications & higher education.\n- **100% SEBI Regulated**: All advisory operates strictly through SEBI-compliant partners.\n- **Entrepreneurship**: Mudra loans (up to ₹10 Lakhs) & business setup.\n\nSelect an option below for detailed guidance!`,
+    title: 'Seva Nidhi & Wealth Preservation',
+    answer: `**Seva Nidhi & Wealth Growth Strategy**\n\nProtect and compound your military separation package (**₹10–12 Lakh Agniveer corpus**):\n- **15% Emergency Fund**: High-yield liquid savings & fixed deposits.\n- **55% Wealth Growth**: SEBI-regulated equity mutual funds for 10-15% annual compounding.\n- **20% Capital Protection**: Sovereign Gold Bonds (SGB) & Government Securities.\n- **10% Skill Re-investment**: Certifications & higher education.\n- **100% SEBI Regulated**: All advisory operates strictly through SEBI-compliant partners.\n- **Entrepreneurship**: Mudra loans (up to ₹10 Lakhs) & business setup.\n\nSelect an option below for detailed guidance!`,
     navLink: '/financial-guidance',
-    navLabel: 'Plan Your Sewa Nidhi'
+    navLabel: 'Plan Your Seva Nidhi'
   },
   legal: {
     title: 'Legal Aid Cell for Ex-Servicemen',
@@ -189,10 +189,10 @@ const SPECIFIC_KNOWLEDGE_NODES = [
   {
     id: 'sewa_nidhi',
     keywords: ['sewa nidhi', 'corpus', '10 lakh', '12 lakh', 'package', '4-pillar', 'allocation'],
-    title: '₹10–12L 4-Pillar Sewa Nidhi Strategy',
-    answer: `**₹10–12 Lakh 4-Pillar Sewa Nidhi Strategy**\n\n1. **15% Emergency Safety Net**: Liquid high-yield savings & fixed deposits.\n2. **55% Long-Term Wealth Growth**: SEBI-regulated equity mutual funds for compounding.\n3. **20% Capital Protection**: Sovereign Gold Bonds (SGB) & Government Securities.\n4. **10% Skill Re-Investment**: Certifications & higher education.`,
+    title: '₹10–12L 4-Pillar Seva Nidhi Strategy',
+    answer: `**₹10–12 Lakh 4-Pillar Seva Nidhi Strategy**\n\n1. **15% Emergency Safety Net**: Liquid high-yield savings & fixed deposits.\n2. **55% Long-Term Wealth Growth**: SEBI-regulated equity mutual funds for compounding.\n3. **20% Capital Protection**: Sovereign Gold Bonds (SGB) & Government Securities.\n4. **10% Skill Re-Investment**: Certifications & higher education.`,
     navLink: '/financial-guidance',
-    navLabel: 'Plan Your Sewa Nidhi'
+    navLabel: 'Plan Your Seva Nidhi'
   },
   {
     id: 'mutual_funds',
@@ -270,7 +270,7 @@ const SPECIFIC_KNOWLEDGE_NODES = [
     id: 'veernxt_overview',
     keywords: ['veernxt', 'what is veernxt', 'about veernxt', 'mission', 'veteran works'],
     title: 'Platform Overview',
-    answer: `**VeerNXT Platform Overview**\n\n- **Entity**: Veteran Works Private Limited\n- **Mission**: Premier Defence Reintegration EdTech platform for Agniveers, Ex-Servicemen, & Dependants.\n- **Features**: Algorithmic job mapping, 500+ civil exam prep, Sewa Nidhi wealth growth, & legal aid advocacy.`,
+    answer: `**VeerNXT Platform Overview**\n\n- **Entity**: Veteran Works Private Limited\n- **Mission**: Premier Defence Reintegration EdTech platform for Agniveers, Ex-Servicemen, & Dependants.\n- **Features**: Algorithmic job mapping, 500+ civil exam prep, Seva Nidhi wealth growth, & legal aid advocacy.`,
     navLink: '/dashboard',
     navLabel: 'Open Dashboard'
   },
@@ -295,7 +295,7 @@ const SPECIFIC_KNOWLEDGE_NODES = [
 // Top Level Category Chips
 const TOPIC_CATEGORIES = [
   { id: 'cat_exams', label: 'Exams, Mock Tests & PYQs', categoryKey: 'exams' },
-  { id: 'cat_finance', label: 'Sewa Nidhi & Wealth Growth', categoryKey: 'finance' },
+  { id: 'cat_finance', label: 'Seva Nidhi & Wealth Growth', categoryKey: 'finance' },
   { id: 'cat_legal', label: 'Legal Aid Cell for ESM', categoryKey: 'legal' },
   { id: 'cat_jobs', label: 'Corporate Jobs & ATS CV', categoryKey: 'jobs' },
   { id: 'cat_pricing', label: 'Subscriptions & Tiers', categoryKey: 'pricing' },
@@ -314,7 +314,7 @@ const SUB_TOPIC_CHIPS = {
     { id: 'pyqs', label: '400+ PYQ Paper Documents' }
   ],
   finance: [
-    { id: 'sewa_nidhi', label: '₹10–12L 4-Pillar Sewa Nidhi Strategy' },
+    { id: 'sewa_nidhi', label: '₹10–12L 4-Pillar Seva Nidhi Strategy' },
     { id: 'mutual_funds', label: 'SEBI Safety & Mutual Funds' },
     { id: 'business_loan', label: 'Mudra Loans & Business Setup' }
   ],
@@ -519,11 +519,11 @@ export default function AiChatbotWidget() {
         id: 'msg-init',
         sender: 'bot',
         isAi: true,
-        text: `Hi ${rankName}! 👋\nI'm your VeerNXT Assistant.\n\nI can help you with exams, career transition, Sewa Nidhi planning, legal aid, and much more. Choose a topic below or ask me anything.`,
+        text: `Hi ${rankName}! 👋\nI'm your VeerNXT Assistant.\n\nI can help you with exams, career transition, Seva Nidhi planning, legal aid, and much more. Choose a topic below or ask me anything.`,
         options: [
           { id: 'p_career', label: `Career & ATS CV`, optionType: 'personalized' },
           { id: 'p_exams', label: `Exams & Mock Tests`, optionType: 'personalized' },
-          { id: 'p_sewa', label: `Sewa Nidhi Plan`, optionType: 'personalized' },
+          { id: 'p_sewa', label: `Seva Nidhi Plan`, optionType: 'personalized' },
           { id: 'p_legal', label: `Pension & Legal Aid`, optionType: 'personalized' },
           { id: 'nav_network', label: 'Network & Community', optionType: 'route', routeTo: '/network' },
           { id: 'cat_about', label: 'About VeerNXT', categoryKey: 'about' },
@@ -550,10 +550,10 @@ export default function AiChatbotWidget() {
         id: 'msg-init',
         sender: 'bot',
         isAi: true,
-        text: `Welcome to VeerNXT! 👋\nI'm your VeerNXT Assistant.\n\nI can help with competitive exams, Sewa Nidhi, corporate careers and veteran support. Log in for guidance personalized to your profile.`,
+        text: `Welcome to VeerNXT! 👋\nI'm your VeerNXT Assistant.\n\nI can help with competitive exams, Seva Nidhi, corporate careers and veteran support. Log in for guidance personalized to your profile.`,
         options: [
           { id: 'cat_exams', label: 'Exams & Mock Tests', categoryKey: 'exams' },
-          { id: 'cat_finance', label: 'Sewa Nidhi Planning', categoryKey: 'finance' },
+          { id: 'cat_finance', label: 'Seva Nidhi Planning', categoryKey: 'finance' },
           { id: 'cat_jobs', label: 'Corporate Jobs & CV', categoryKey: 'jobs' },
           { id: 'g_login', label: 'Log In / Sign Up', optionType: 'login' }
         ],
@@ -618,9 +618,9 @@ export default function AiChatbotWidget() {
           navLink = '/cv';
           navLabel = 'Open ATS Resume Builder';
         } else if (optId === 'p_sewa') {
-          botText = `**Sewa Nidhi Strategy for ${userProfile?.name}**\n\nTailored for **${userProfile?.yearsOfService || 4} Years** of military service in **${userProfile?.branch}**:\n- **Estimated Seva Nidhi Package**: ₹10.04 – ₹11.71 Lakhs\n- **15% Liquid Emergency Fund**: ₹1.5–1.8L in liquid yields.\n- **55% Equity Growth**: ₹5.5–6.5L in SEBI-regulated mutual funds for 12-15% CAGR compounding.\n- **20% Sovereign Protection**: ₹2.0–2.3L in SGBs / G-Secs.\n- **10% Skill Re-investment**: ₹1.0L for executive certifications.\n\nAll recommendations are strictly 100% SEBI-compliant.`;
+          botText = `**Seva Nidhi Strategy for ${userProfile?.name}**\n\nTailored for **${userProfile?.yearsOfService || 4} Years** of military service in **${userProfile?.branch}**:\n- **Estimated Seva Nidhi Package**: ₹10.04 – ₹11.71 Lakhs\n- **15% Liquid Emergency Fund**: ₹1.5–1.8L in liquid yields.\n- **55% Equity Growth**: ₹5.5–6.5L in SEBI-regulated mutual funds for 12-15% CAGR compounding.\n- **20% Sovereign Protection**: ₹2.0–2.3L in SGBs / G-Secs.\n- **10% Skill Re-investment**: ₹1.0L for executive certifications.\n\nAll recommendations are strictly 100% SEBI-compliant.`;
           navLink = '/financial-guidance';
-          navLabel = 'Plan Sewa Nidhi Portfolio';
+          navLabel = 'Plan Seva Nidhi Portfolio';
         } else if (optId === 'p_exams') {
           botText = `**Recommended Civil Service & Government Exams**\n\nMatched to your **${userProfile?.education || 'Graduate'}** education level and **Ex-Servicemen (ESM)** quota:\n- **RRB Junior Engineer (JE)**: If Diploma/Degree in Engg held.\n- **RRB NTPC (Station Master / Goods Guard)**: High ESM reservation quota.\n- **SSC Selection Post & CGL**: Age relaxation equal to full service length + 3 years.\n- **RPF Sub-Inspector & Constable**: Direct recruitment with physical PET relaxations.`;
           navLink = '/quiz-center';
@@ -805,7 +805,7 @@ function synthesizeIntelligentResponse(query, profile) {
     q.includes('mudra') || q.includes('loan') || q.includes('business') || 
     q.includes('bank') || q.includes('sebi') || q.includes('fd')
   ) {
-    let text = `**Sewa Nidhi & Wealth Preservation Strategy**\n\n`;
+    let text = `**Seva Nidhi & Wealth Preservation Strategy**\n\n`;
     text += `In response to **"${query}"**:\n\n`;
     text += `- **₹10.04L–₹11.71L Agniveer Package**: Your demobilization corpus is tax-free and ready for compounding.\n`;
     text += `- **4-Pillar Allocation Framework**:\n`;
@@ -819,7 +819,7 @@ function synthesizeIntelligentResponse(query, profile) {
     return {
       text,
       navLink: '/financial-guidance',
-      navLabel: 'Plan Sewa Nidhi Portfolio',
+      navLabel: 'Plan Seva Nidhi Portfolio',
       options: SUB_TOPIC_CHIPS.finance
     };
   }
@@ -911,7 +911,7 @@ function synthesizeIntelligentResponse(query, profile) {
   dynamicAnswer += `2. **Key Capabilities Available**:\n`;
   dynamicAnswer += `   - **Defense ATS CV**: Convert military trade terms into corporate executive credentials.\n`;
   dynamicAnswer += `   - **500+ Exam Suite**: Practice RRB NTPC/JE, SSC, & Police mock tests with instant scorecards.\n`;
-  dynamicAnswer += `   - **Sewa Nidhi Portfolio**: Compound your separation package in SEBI-regulated funds.\n`;
+  dynamicAnswer += `   - **Seva Nidhi Portfolio**: Compound your separation package in SEBI-regulated funds.\n`;
   dynamicAnswer += `   - **Legal Cell Advocacy**: Claim OROP arrears, resolve SPARSH pension issues, & apply for ECHS/CSD cards.\n`;
   if (name) {
     dynamicAnswer += `\n3. **Profile Status**: Synced with **${rank} ${name}** (${branch}). Select a specialized path below or contact our Bengaluru HQ support team!`;
@@ -944,7 +944,7 @@ function synthesizeIntelligentResponse(query, profile) {
             id: 'msg-' + Date.now(),
             sender: 'bot',
             isAi: true,
-            text: `**Login Required**\n\nTo get an answer for "${query}", please log in. Your profile (rank, service branch, education) lets VeerNXT give accurate guidance for exams, careers, Sewa Nidhi, and legal aid.`,
+            text: `**Login Required**\n\nTo get an answer for "${query}", please log in. Your profile (rank, service branch, education) lets VeerNXT give accurate guidance for exams, careers, Seva Nidhi, and legal aid.`,
             options: [
               { id: 'g_login', label: 'Log In / Sign Up', optionType: 'login' }
             ],
@@ -968,7 +968,7 @@ function synthesizeIntelligentResponse(query, profile) {
             : `Hi! How can I help? Pick a category below or ask a question.`;
           isConversational = true;
         } else if (AFFIRMATIONS.includes(lowerQ)) {
-          botText = `You're welcome. Let me know if you need help with exams, Sewa Nidhi planning, legal aid, or resume building.`;
+          botText = `You're welcome. Let me know if you need help with exams, Seva Nidhi planning, legal aid, or resume building.`;
           isConversational = true;
         } else if (FAREWELLS.includes(lowerQ)) {
           botText = `Take care, and good luck with your career.`;
@@ -1054,7 +1054,7 @@ function synthesizeIntelligentResponse(query, profile) {
     setIsOpen((open) => !open);
   };
 
-  // This widget is candidate-facing (exam prep / Sewa Nidhi / job-search
+  // This widget is candidate-facing (exam prep / Seva Nidhi / job-search
   // guidance) -- it's mounted globally in App.jsx so it's available on
   // every candidate route without threading it through each page, but that
   // means it also renders on /admin/* unless explicitly excluded here.
@@ -1316,7 +1316,7 @@ function synthesizeIntelligentResponse(query, profile) {
                 <input
                   type="text"
                   aria-label="Ask the VeerNXT Assistant"
-                  placeholder={userProfile?.isLoggedIn ? "Ask anything about exams, jobs, Sewa Nidhi, legal aid..." : "Ask about exams, careers or veteran support..."}
+                  placeholder={userProfile?.isLoggedIn ? "Ask anything about exams, jobs, Seva Nidhi, legal aid..." : "Ask about exams, careers or veteran support..."}
                   value={inputText}
                   disabled={isTyping}
                   onChange={(e) => setInputText(e.target.value)}

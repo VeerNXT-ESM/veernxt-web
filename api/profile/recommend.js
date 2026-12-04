@@ -317,8 +317,12 @@ function diversify(scored, topN, capPerTrack, preferredTracks = []) {
     }
   }
 
-  // Pass 2: Fill remaining slots from other eligible exams if preferred tracks had < topN
-  if (out.length < topN) {
+  // Pass 2 & 3: Only backfill from non-preferred tracks if user has no
+  // preferences, or if preferred tracks yielded fewer than 3 matches.
+  const backfillCap = hasPrefs && out.length >= 3 ? out.length : hasPrefs ? Math.min(topN, 3) : topN;
+
+  // Pass 2: Fill remaining slots from other eligible exams up to backfillCap
+  if (out.length < backfillCap) {
     const chosen = new Set(out.map(r => r.exam.exam_id));
     for (const row of scored) {
       if (chosen.has(row.exam.exam_id)) continue;
@@ -329,17 +333,17 @@ function diversify(scored, topN, capPerTrack, preferredTracks = []) {
       out.push(row);
       trackCounts[t] = (trackCounts[t] || 0) + 1;
       levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
-      if (out.length >= topN) break;
+      if (out.length >= backfillCap) break;
     }
   }
 
   // Pass 3: Fill any still-remaining slots without level/track constraints
-  if (out.length < topN) {
+  if (out.length < backfillCap) {
     const chosen = new Set(out.map(r => r.exam.exam_id));
     for (const row of scored) {
       if (chosen.has(row.exam.exam_id)) continue;
       out.push(row);
-      if (out.length >= topN) break;
+      if (out.length >= backfillCap) break;
     }
   }
   return out;

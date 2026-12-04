@@ -14,7 +14,7 @@ const CVBuilder = () => {
   const [loading, setLoading] = useState(true);
 
   // Spacing & Styling State
-  const [selectedTemplate, setSelectedTemplate] = useState('modern'); // modern, corporate, tech, military, traditional
+  const [selectedTemplate, setSelectedTemplate] = useState('corporate'); // modern, corporate, tech, military, traditional
   const [spacing, setSpacing] = useState('normal'); // compact, normal, spacious
   const [fontFamily, setFontFamily] = useState('Inter'); // Inter, Georgia, Garamond, Roboto
   const [accentColor, setAccentColor] = useState('#4b6b32'); // Olive, Slate (#334155), Navy (#1e3a8a), Burgundy (#7f1d1d)
@@ -104,8 +104,8 @@ const CVBuilder = () => {
     },
     {
       targetId: 'tour-ai-summary',
-      title: '✨ AI Professional Summary',
-      desc: 'Click "AI Autogenerate" to instantly translate your military rank & trade into corporate terms.',
+      title: '✨ Professional Summary',
+      desc: 'Click "Autogenerate" to instantly translate your military rank & trade into corporate terms.',
       placement: 'right'
     },
     {
@@ -521,7 +521,7 @@ const CVBuilder = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
               <h3 className="segment-title" style={{ margin: 0 }}>Professional Summary</h3>
               <button id="tour-ai-summary" onClick={autoGenerateSummary} className="btn-secondary ios-pill ai-suggest-btn">
-                <Sparkles size={11} /> AI Autogenerate
+                <Sparkles size={11} /> Autogenerate
               </button>
             </div>
             <textarea placeholder="Write a summary highlighting your discipline, skills, and operations value..." value={personalDetails.summary} onChange={e => setPersonalDetails({ ...personalDetails, summary: e.target.value })} style={textareaFieldStyle} />

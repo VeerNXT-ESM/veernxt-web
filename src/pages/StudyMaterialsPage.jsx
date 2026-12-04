@@ -466,18 +466,18 @@ export default function StudyMaterialsPage() {
         seenSubjects.add('state-gs');
       }
 
-      // 2. Central / All-India General GS & GK Book
-      if (generalGSRow || isStateOrUt || otherRows.some((r) => /(gk|gs)/i.test(r.title))) {
+      // 2. General GS & GK Book (only include when an actual resource exists or for State/UT All-India GS)
+      if (generalGSRow) {
         const genCover = isStateOrUt
           ? '/thumbnails/books/gs-gk-complete-guide.webp'
           : '/thumbnails/books/central-gs-complete-guide.webp';
         items.push({
           id: 'book-general-gs-gk',
-          slug: isStateOrUt ? 'gs-gk' : 'central-gs',
+          slug: isStateOrUt ? 'gs-gk' : 'general-gs',
           subjectKey: 'gk_general_awareness',
           subjectLabel: 'GK & General Studies',
           titleSuffix: 'General Studies & GK',
-          displayTitle: `${isStateOrUt ? 'All-India' : 'Central'} General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
+          displayTitle: `${isStateOrUt ? 'All-India' : currentExamShortName} General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
           shortCoverTitle: `General Studies & GK`,
           spineTitle: 'GENERAL STUDIES & GK',
           thumbnail: genCover,
@@ -622,22 +622,25 @@ export default function StudyMaterialsPage() {
       });
     }
 
-    baseList.push(
-      {
+    if (isStateOrUt) {
+      baseList.push({
         id: 'b-gk-gs',
-        slug: isStateOrUt ? 'gs-gk' : 'central-gs',
+        slug: 'gs-gk',
         subjectKey: 'gk_general_awareness',
         subjectLabel: 'GK & General Studies',
         titleSuffix: 'General Studies & GK',
-        displayTitle: `${isStateOrUt ? 'All-India' : 'Central'} General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
+        displayTitle: `All-India General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
         shortCoverTitle: 'General Studies & GK',
-        spineTitle: isStateOrUt ? 'GENERAL STUDIES & GK' : 'CENTRAL GS',
-        thumbnail: isStateOrUt ? '/thumbnails/books/gs-gk-complete-guide.webp' : '/thumbnails/books/central-gs-complete-guide.webp',
-        customCover: isStateOrUt ? '/thumbnails/books/gs-gk-complete-guide.webp' : '/thumbnails/books/central-gs-complete-guide.webp',
+        spineTitle: 'GENERAL STUDIES & GK',
+        thumbnail: '/thumbnails/books/gs-gk-complete-guide.webp',
+        customCover: '/thumbnails/books/gs-gk-complete-guide.webp',
         hasCustomCover: true,
         isBestSeller: true,
         spineColor: '#78350f',
-      },
+      });
+    }
+
+    baseList.push(
       {
         id: 'b-english',
         slug: 'english',
