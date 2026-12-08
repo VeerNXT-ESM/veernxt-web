@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { resetLog, setFakeSession } from './fakeSupabase.js';
-import { mountAt } from './00_harness.test.jsx';
+import { mountAt } from './renderApp.jsx';
 
 let errors;
 beforeEach(() => {

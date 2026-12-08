@@ -1,4 +1,5 @@
 import { vi, afterEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { fakeSupabase, log, resetLog } from './fakeSupabase.js';
 
@@ -10,7 +11,10 @@ vi.mock('../../src/lib/supabase.js', () => ({
 
 // axios is used for /api/profile/recommend etc. — never hit the network.
 vi.mock('axios', () => {
-  const ok = () => Promise.resolve({ data: { ok: true, jobs: [], recommendations: [], exams: [] } });
+  const ok = (url) => {
+    if (url) log.fetches.push(String(url));
+    return Promise.resolve({ data: { ok: true, jobs: [], recommendations: [], exams: [] } });
+  };
   const api = { get: ok, post: ok, put: ok, delete: ok, patch: ok };
   return { default: { ...api, create: () => api }, ...api };
 });

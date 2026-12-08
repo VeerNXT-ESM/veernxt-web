@@ -1,21 +1,6 @@
-import React from 'react';
-import { render, act } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import App from '../../src/App.jsx';
 import { log, fakeSupabase, UUID_RE } from './fakeSupabase.js';
-
-export async function mountAt(path) {
-  window.history.pushState({}, '', path);
-  let utils;
-  await act(async () => {
-    utils = render(<App />);
-  });
-  // let effects / fetches / redirects settle
-  for (let i = 0; i < 6; i++) {
-    await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
-  }
-  return utils;
-}
+import { mountAt } from './renderApp.jsx';
 
 describe('Harness self-check (proves the fake DB would have caught the 400 bug)', () => {
   it('flags a legacy C-xxxx id sent to a uuid column', async () => {

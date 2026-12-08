@@ -2,7 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { log, resetLog, setFakeSession } from './fakeSupabase.js';
-import { mountAt } from './00_harness.test.jsx';
+import { mountAt } from './renderApp.jsx';
 
 const LEGACY = 'C-12b48ae1eb';
 const UUID = '8d2f0a3e-5b1c-4c8e-9a47-3f1d2b6a7c90';
