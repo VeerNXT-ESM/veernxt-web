@@ -28,31 +28,6 @@ const LS_SOUND = 'veernxt_reader_sound';
 const LS_SPEED = 'veernxt_reader_speed';
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
-
-// When a chapter JSON uses a generic part/module title (e.g. "SSC REASONING - PART 2")
-// while its first heading block has the actual chapter name (e.g. "4. CODING-DECODING"),
-// prefer the specific heading so the chapter header and Index match the book.
-function resolveChapterTitle(rawTitle, blocks, fallbackTitle) {
-  const baseTitle = (rawTitle || '').trim();
-  if (Array.isArray(blocks) && blocks.length > 0) {
-    const firstHeading = blocks.find((b) =>
-      b && (b.type === 'heading' || b.type === 'section_heading' || b.type === 'h1' || b.type === 'h2') &&
-      typeof (b.text || b.content || b.title) === 'string' &&
-      (b.text || b.content || b.title).trim().length > 0
-    );
-    const headingText = firstHeading
-      ? (firstHeading.text || firstHeading.content || firstHeading.title).replace(/<[^>]+>/g, '').trim()
-      : '';
-    if (headingText && headingText.length <= 90) {
-      const looksGenericPart = !baseTitle || /part\s*\d+|module\s*\d+|^chapter\s*\d+$/i.test(baseTitle);
-      const headingHasNumber = /^\d+[\.\):\-]\s+/.test(headingText);
-      if (looksGenericPart || headingHasNumber) {
-        return headingText;
-      }
-    }
-  }
-  return baseTitle || fallbackTitle;
-}
 const readPos = (id) => { try { return JSON.parse(localStorage.getItem(`veernxt_reader_pos_${id}`)) || null; } catch { return null; } };
 
 // Font-size A-/A+ control -- separate from ThemeSwitcher's own popover
@@ -405,7 +380,7 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
         const cached = chapterCache.current[cacheKey];
         updated[index] = {
           ...updated[index],
-          title: resolveChapterTitle(cached.title, cached.blocks, updated[index]?.title || `Chapter ${index + 1}`),
+          title: cached.title || updated[index]?.title || `Chapter ${index + 1}`,
           part: cached.part || updated[index]?.part || '',
           body_html: cached.body_html || '',
           images: cached.images || [],
@@ -463,7 +438,7 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
         const updated = [...prev];
         updated[index] = {
           ...updated[index],
-          title: resolveChapterTitle(chapterData.title, chapterData.blocks, updated[index]?.title || `Chapter ${index + 1}`),
+          title: chapterData.title || updated[index]?.title || `Chapter ${index + 1}`,
           part: chapterData.part || updated[index]?.part || '',
           body_html: chapterData.body_html || '',
           images: chapterData.images || [],
