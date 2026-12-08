@@ -36,7 +36,7 @@ import { PaymentPage } from './components/PaymentPage';
 import { supabase } from './lib/supabase';
 
 // New Legal Pages
-import PrivacyPolicy from './pages/PrivacyPolicy';
+import PrivacyPolicy from './pages/PrivacyNotice';
 import Support from './pages/Support';
 import Legal from './pages/Legal';
 import LegalAidCell from './pages/LegalAidCell';
