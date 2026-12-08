@@ -364,7 +364,14 @@ export default function StudyMaterialsPage() {
             .from('resources')
             .select('resource_id, title, category, format, chapter_count, status')
             .in('resource_id', resIds);
-          if (fetchedRows) resRows = [...fetchedRows];
+          if (fetchedRows) {
+            resRows = fetchedRows.filter((r) => {
+              const t = (r.title || '').toLowerCase();
+              const hasContent = Number(r.chapter_count || 0) > 0;
+              const isNonExistentCentralGS = /\bcentral\s*(gs|general\s*studies)\b/i.test(t);
+              return hasContent && !isNonExistentCentralGS;
+            });
+          }
         }
 
         // Guarantee state-specific GS book is present for State / UT exams
@@ -466,18 +473,16 @@ export default function StudyMaterialsPage() {
         seenSubjects.add('state-gs');
       }
 
-      // 2. General GS & GK Book (only include when an actual resource exists or for State/UT All-India GS)
-      if (generalGSRow) {
-        const genCover = isStateOrUt
-          ? '/thumbnails/books/gs-gk-complete-guide.webp'
-          : '/thumbnails/books/central-gs-complete-guide.webp';
+      // 2. General GS & GK Book (only include when an actual resource with content exists)
+      if (generalGSRow && Number(generalGSRow.chapter_count || 0) > 0 && isStateOrUt) {
+        const genCover = '/thumbnails/books/gs-gk-complete-guide.webp';
         items.push({
           id: 'book-general-gs-gk',
-          slug: isStateOrUt ? 'gs-gk' : 'general-gs',
+          slug: 'gs-gk',
           subjectKey: 'gk_general_awareness',
           subjectLabel: 'GK & General Studies',
           titleSuffix: 'General Studies & GK',
-          displayTitle: `${isStateOrUt ? 'All-India' : currentExamShortName} General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
+          displayTitle: `All-India General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
           shortCoverTitle: `General Studies & GK`,
           spineTitle: 'GENERAL STUDIES & GK',
           thumbnail: genCover,

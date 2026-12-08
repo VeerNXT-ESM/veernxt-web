@@ -83,30 +83,78 @@ const ExamPrepSection = ({ exam }) => {
 
   useEffect(() => {
     let mounted = true;
+    const isIntroDoc = (r) => {
+      const t = (r?.title || '').trim();
+      const c = (r?.category || '').trim().toLowerCase();
+      return c === 'intro' || /^\d+\s+/.test(t) || /\b(intro|introduction|overview)\b/i.test(t);
+    };
     const fetchPrepData = async () => {
       setLoading(true);
       try {
-        let resData = await supabase.from('resources').select('id, resource_id, title').eq('exam_name', exam.exam_name).limit(3);
-        let quizData = { data: [] };
-        if (exam.lc_exam_id) {
-          quizData = await supabase.from('quizzes').select('id, title').eq('lc_exam_id', exam.lc_exam_id).eq('category', 'Mock Test').gte('playable_questions', MIN_PLAYABLE_QUESTIONS).order('title').limit(3);
-        } else if (exam.exam_id) {
-          quizData = await supabase.from('quizzes').select('id, title').eq('lc_exam_id', exam.exam_id).eq('category', 'Mock Test').gte('playable_questions', MIN_PLAYABLE_QUESTIONS).order('title').limit(3);
-        }
-        if (!quizData.data || quizData.data.length === 0) {
-          quizData = await supabase.from('quizzes').select('id, title').is('lc_exam_id', null).eq('exam_name', exam.exam_name).eq('category', 'Mock Test').limit(3);
+        let resData = await supabase
+          .from('resources')
+          .select('id, resource_id, title, category')
+          .eq('exam_name', exam.exam_name)
+          .limit(8);
+        let filteredRes = (resData.data || []).filter((r) => !isIntroDoc(r));
+
+        if (filteredRes.length === 0) {
+          const escaped = exam.exam_name.replace(/[%_]/g, (c) => `\\${c}`);
+          const resFallback = await supabase
+            .from('resources')
+            .select('id, resource_id, title, category')
+            .ilike('exam_name', `%${escaped}%`)
+            .limit(8);
+          filteredRes = (resFallback.data || []).filter((r) => !isIntroDoc(r));
         }
 
-        if (!resData.data || resData.data.length === 0) {
-          const escaped = exam.exam_name.replace(/[%_]/g, (c) => `\\${c}`);
-          resData = await supabase.from('resources').select('id, resource_id, title').ilike('exam_name', `%${escaped}%`).limit(3);
-        }
-        if (!quizData.data || quizData.data.length === 0) {
-          const escaped = exam.exam_name.replace(/[%_]/g, (c) => `\\${c}`);
-          quizData = await supabase.from('quizzes').select('id, title').is('lc_exam_id', null).ilike('exam_name', `%${escaped}%`).eq('category', 'Mock Test').limit(3);
+        let quizRows = [];
+        const targetExamIds = [exam.lc_exam_id, exam.exam_id].filter(Boolean);
+        if (targetExamIds.length > 0) {
+          const [{ data: mapRows }, { data: linked }] = await Promise.all([
+            supabase.from('lc_exam_quiz_map').select('quiz_id').in('exam_id', targetExamIds),
+            supabase.from('quizzes').select('id, title').in('lc_exam_id', targetExamIds).eq('category', 'Mock Test').gte('playable_questions', MIN_PLAYABLE_QUESTIONS).order('title').limit(3),
+          ]);
+          if (linked && linked.length > 0) {
+            quizRows = linked;
+          } else if (mapRows && mapRows.length > 0) {
+            const { data: mapped } = await supabase
+              .from('quizzes')
+              .select('id, title')
+              .in('id', mapRows.map((m) => m.quiz_id))
+              .eq('category', 'Mock Test')
+              .order('title')
+              .limit(3);
+            quizRows = mapped || [];
+          }
         }
 
-        if ((!resData.data || resData.data.length === 0) && exam.career_track) {
+        if (quizRows.length === 0) {
+          const { data: byExactName } = await supabase
+            .from('quizzes')
+            .select('id, title')
+            .eq('exam_name', exam.exam_name)
+            .eq('category', 'Mock Test')
+            .order('title')
+            .limit(3);
+          quizRows = byExactName || [];
+        }
+
+        if (quizRows.length === 0) {
+          const escaped = exam.exam_name.replace(/[%_]/g, (c) => `\\${c}`);
+          const { data: byLikeName } = await supabase
+            .from('quizzes')
+            .select('id, title')
+            .ilike('exam_name', `%${escaped}%`)
+            .eq('category', 'Mock Test')
+            .order('title')
+            .limit(3);
+          quizRows = byLikeName || [];
+        }
+
+        // Only use generic career_track fallback for non-state-specific exams
+        // so e.g. West Bengal Police mocks never appear under Uttarakhand Police.
+        if (quizRows.length === 0 && exam.career_track && !exam.state_ut) {
           let fallbackTerm = exam.exam_name.split(' ')[0];
           if (exam.career_track === 'POLICE_CAPF') fallbackTerm = 'Constable';
           else if (exam.career_track === 'SSC') fallbackTerm = 'SSC';
@@ -114,13 +162,20 @@ const ExamPrepSection = ({ exam }) => {
           else if (exam.career_track === 'BANKING') fallbackTerm = 'IBPS';
           else if (exam.career_track === 'DEFENCE') fallbackTerm = 'Defence';
 
-          resData = await supabase.from('resources').select('id, resource_id, title').ilike('exam_name', `%${fallbackTerm}%`).limit(3);
-          quizData = await supabase.from('quizzes').select('id, title').is('lc_exam_id', null).ilike('exam_name', `%${fallbackTerm}%`).eq('category', 'Mock Test').limit(3);
+          const { data: trackFallback } = await supabase
+            .from('quizzes')
+            .select('id, title')
+            .is('lc_exam_id', null)
+            .ilike('exam_name', `%${fallbackTerm}%`)
+            .eq('category', 'Mock Test')
+            .order('title')
+            .limit(3);
+          quizRows = trackFallback || [];
         }
 
         if (mounted) {
-          setResources(resData.data || []);
-          setQuizzes(quizData.data || []);
+          setResources(filteredRes.slice(0, 3));
+          setQuizzes(quizRows.slice(0, 3));
         }
       } catch (err) {
         console.error('Error fetching prep materials:', err);
@@ -140,13 +195,9 @@ const ExamPrepSection = ({ exam }) => {
     );
   }
 
-  if (resources.length === 0 && quizzes.length === 0) {
-    return (
-      <div className="pr-prep-drawer">
-        <p className="pr-prep-empty">General syllabus guides and mock tests are available in the Learning Center.</p>
-      </div>
-    );
-  }
+  const studyMaterialsUrl = (exam.lc_exam_id || exam.exam_id)
+    ? `/study-materials?exam=${encodeURIComponent(exam.lc_exam_id || exam.exam_id)}`
+    : '/study-materials';
 
   return (
     <div className="pr-prep-drawer">
@@ -154,18 +205,27 @@ const ExamPrepSection = ({ exam }) => {
         <div>
           <div className="pr-prep-col-title"><BookOpen size={13} /> STUDY GUIDES</div>
           <div className="pr-prep-links">
-            {resources.length === 0 && <span className="pr-prep-none">Coming soon</span>}
-            {resources.map(res => (
-              <Link key={res.id} to={`/reader/${res.resource_id}`} state={{ from: window.location.pathname + window.location.search }} className="pr-prep-link">
-                <FileText size={13} /> <span>{res.title}</span>
+            {resources.length === 0 ? (
+              <Link to={studyMaterialsUrl} className="pr-prep-link">
+                <BookOpen size={13} /> <span>Open Study Guides &amp; Précis</span>
               </Link>
-            ))}
+            ) : (
+              resources.map(res => (
+                <Link key={res.id} to={`/reader/${res.resource_id}`} state={{ from: window.location.pathname + window.location.search }} className="pr-prep-link">
+                  <FileText size={13} /> <span>{res.title}</span>
+                </Link>
+              ))
+            )}
           </div>
         </div>
         <div>
           <div className="pr-prep-col-title"><PlayCircle size={13} /> MOCK TESTS</div>
           <div className="pr-prep-links">
-            {quizzes.length === 0 && <span className="pr-prep-none">Coming soon</span>}
+            {quizzes.length === 0 && (
+              <Link to={(exam.lc_exam_id || exam.exam_id) ? `/quiz-center?exam=${encodeURIComponent(exam.lc_exam_id || exam.exam_id)}` : '/quiz-center'} className="pr-prep-link">
+                <PlayCircle size={13} /> <span>Browse Mock Tests</span>
+              </Link>
+            )}
             {quizzes.map(quiz => (
               <Link key={quiz.id} to={`/quiz/${quiz.id}`} className="pr-prep-link">
                 <PlayCircle size={13} /> <span>{quiz.title}</span>

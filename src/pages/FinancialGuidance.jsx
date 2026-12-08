@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useSeo } from '../lib/useSeo';
 import {
@@ -942,6 +943,43 @@ const ClientLandingPage = ({
   const corpFV = Math.round(corpAmt * Math.pow(1 + corpR, corpN));
   const corpGain = corpFV - corpAmt;
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const activeTopic = searchParams.get('topic');
+  const TOPIC_GUIDES = {
+    loans: {
+      title: 'Education Loans & Upskilling Support',
+      eyebrow: 'HIGHER EDUCATION & SKILL RE-INVESTMENT',
+      summary: 'Veterans and Agniveers transitioning to higher studies or executive certifications can combine merit-based bank education loans (via PM-Vidyalaxmi) with KSB/AWES scholarships and a 10% Skill Re-investment allocation.',
+      points: [
+        '10% of your Seva Nidhi / corpus earmarked for degrees, diplomas & technical certifications',
+        'PM-Vidyalaxmi & public-sector bank education loans with moratorium & interest subsidy options',
+        'Kendriya Sainik Board (KSB) & State Sainik Welfare education grants for dependants',
+      ],
+    },
+    startup: {
+      title: 'Start-up Funding & Veteran Entrepreneurship',
+      eyebrow: 'DGR EMPANELMENT · MUDRA · PMEGP',
+      summary: 'Launch your own enterprise using collateral-free Pradhan Mantri Mudra Yojana (PMMY) loans up to ₹20 Lakh, PMEGP capital subsidies, and DGR-sponsored business schemes.',
+      points: [
+        'Pradhan Mantri Mudra Yojana (Shishu, Kishor, Tarun & Tarun+ up to ₹20 Lakh)',
+        'PMEGP margin-money subsidy (15%–35%) for manufacturing and service ventures',
+        'DGR Security Agency, Coal/CNG & Fleet empanelment pathways for Ex-Servicemen',
+      ],
+    },
+    pension: {
+      title: 'Defence Pension & SPARSH Guidance',
+      eyebrow: 'SPARSH · GRATUITY · CORPUS PRESERVATION',
+      summary: 'Manage your PCDA (Pensions) SPARSH account, verify PPO & commutation records, and structure your gratuity and retirement corpus for inflation-beating monthly income.',
+      points: [
+        'SPARSH (PCDA Pensions) digital PPO tracking, life certificate (DLC) & grievance redressal',
+        'Tax-efficient deployment of Gratuity, Commutation & Seva Nidhi corpus',
+        'Structured SWP & Sovereign Debt buckets to protect family & post-retirement cash flow',
+      ],
+    },
+  };
+  const topicGuide = activeTopic ? TOPIC_GUIDES[activeTopic] : null;
+
   return (
     <div>
       {/* ── VERIFIED AGNIVEER STRIP ─────────────────────────────── */}
@@ -950,6 +988,93 @@ const ClientLandingPage = ({
           <p><Award className="inline-block w-4 h-4 mr-1 text-[#C9A84C]" /> Built By Veterans. For Veterans - <strong>AMFI ARN - 362619</strong> <a href="#quiz-section">Start My Mission Profile →</a></p>
         </div>
       </div>
+
+      {/* ── TOPIC GUIDANCE SPOTLIGHT (WHEN OPENED FROM DASHBOARD) ── */}
+      {topicGuide && (
+        <section
+          id="topic-guidance-spotlight"
+          style={{
+            maxWidth: '1180px',
+            margin: '1.25rem auto 0',
+            padding: '1.5rem 1.75rem',
+            borderRadius: '16px',
+            background: '#f7faf5',
+            border: '1.5px solid #c6dac0',
+            boxShadow: '0 4px 18px rgba(15, 23, 42, 0.06)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 540px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                    background: '#fff', border: '1px solid #cbd5e1', borderRadius: '999px',
+                    padding: '0.25rem 0.7rem', fontSize: '0.76rem', fontWeight: 700, color: '#1e293b', cursor: 'pointer',
+                  }}
+                >
+                  <ArrowLeft size={13} /> Back to Dashboard
+                </button>
+                <span style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.06em', color: '#3b5c26' }}>
+                  {topicGuide.eyebrow}
+                </span>
+              </div>
+              <h2 style={{ margin: '0.25rem 0 0.5rem', fontSize: '1.45rem', fontWeight: 800, color: '#0f172a' }}>
+                {topicGuide.title}
+              </h2>
+              <p style={{ margin: '0 0 0.85rem', fontSize: '0.92rem', color: '#334155', lineHeight: 1.55 }}>
+                {topicGuide.summary}
+              </p>
+              <ul style={{ margin: 0, paddingLeft: '1.2rem', color: '#1e293b', fontSize: '0.88rem', lineHeight: 1.6 }}>
+                {topicGuide.points.map((pt, idx) => (
+                  <li key={idx}>{pt}</li>
+                ))}
+              </ul>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                {[
+                  { key: 'loans', label: 'Education Loans' },
+                  { key: 'startup', label: 'Start-up Funding' },
+                  { key: 'pension', label: 'Pension Guidance' },
+                ].map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setSearchParams({ topic: t.key })}
+                    style={{
+                      padding: '0.35rem 0.75rem',
+                      borderRadius: '999px',
+                      border: activeTopic === t.key ? '1.5px solid #2e4a1f' : '1px solid #cbd5e1',
+                      background: activeTopic === t.key ? '#2e4a1f' : '#fff',
+                      color: activeTopic === t.key ? '#fff' : '#334155',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <a
+                href="#quiz-section"
+                style={{
+                  marginTop: '0.5rem',
+                  display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                  padding: '0.6rem 1.1rem', borderRadius: '10px',
+                  background: '#2e4a1f', color: '#fff', textDecoration: 'none',
+                  fontSize: '0.84rem', fontWeight: 700,
+                }}
+              >
+                Build Custom Corpus Plan <ArrowRight size={14} />
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ── HERO ────────────────────────────────────────────────── */}
       <section className="hero" aria-labelledby="hero-headline">

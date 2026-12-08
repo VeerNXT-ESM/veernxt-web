@@ -317,9 +317,9 @@ function diversify(scored, topN, capPerTrack, preferredTracks = []) {
     }
   }
 
-  // Pass 2 & 3: Only backfill from non-preferred tracks if user has no
-  // preferences, or if preferred tracks yielded fewer than 3 matches.
-  const backfillCap = hasPrefs && out.length >= 3 ? out.length : hasPrefs ? Math.min(topN, 3) : topN;
+  // Pass 2 & 3: Fill remaining slots up to topN (10) from other eligible exams
+  // after all preferred-track exams have been placed first in Pass 1.
+  const backfillCap = topN;
 
   // Pass 2: Fill remaining slots from other eligible exams up to backfillCap
   if (out.length < backfillCap) {

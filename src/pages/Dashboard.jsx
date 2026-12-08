@@ -910,11 +910,11 @@ const Dashboard = () => {
             </div>
             <div className="category-grid">
               {[
-                { id: 'loans', title: 'Education Loans', icon: 'S32_education_loan.png', desc: 'Low-interest rates', searchUrl: 'https://www.google.com/search?q=education+loans+for+indian+veterans+ex+servicemen+agniveers' },
-                { id: 'seed', title: 'Start-up Funding', icon: 'S35_business_funding.png', desc: 'Seed capital schemes', searchUrl: 'https://www.google.com/search?q=startup+funding+mudra+loan+schemes+for+ex+servicemen+veterans+india' },
-                { id: 'pension', title: 'Pension Guidance', icon: 'S36_financial_readiness.png', desc: 'Maximize your benefits', searchUrl: 'https://www.google.com/search?q=sparsh+defence+pension+guidance+ex+servicemen+india' }
+                { id: 'loans', title: 'Education Loans', icon: 'S32_education_loan.png', desc: 'Low-interest rates', to: '/financial-guidance?topic=loans' },
+                { id: 'seed', title: 'Start-up Funding', icon: 'S35_business_funding.png', desc: 'Seed capital schemes', to: '/financial-guidance?topic=startup' },
+                { id: 'pension', title: 'Pension Guidance', icon: 'S36_financial_readiness.png', desc: 'Maximize your benefits', to: '/financial-guidance?topic=pension' }
               ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => window.open(cat.searchUrl, '_blank', 'noopener,noreferrer')}>
+                <div key={cat.id} className="category-card" onClick={() => navigate(cat.to)}>
                   <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
                   <div className="category-card-content">
                     <h3>{cat.title}</h3>

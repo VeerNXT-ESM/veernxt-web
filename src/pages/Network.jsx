@@ -103,6 +103,7 @@ const Network = () => {
     }
   }, [initialTabParam]);
   const [messageCount, setMessageCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -211,15 +212,34 @@ const Network = () => {
       }
       setSuggestions(rawSuggestions);
 
-      // 4. Fetch message count for Network Overview
+      // 4. Count actual conversations & unread incoming messages from chat_messages
       try {
-        const { count } = await supabase
-          .from('messages')
-          .select('id', { count: 'exact', head: true })
+        const { data: chatRows } = await supabase
+          .from('chat_messages')
+          .select('sender_id, receiver_id, created_at')
           .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
-        setMessageCount(typeof count === 'number' ? count : activeConns.length);
+        if (Array.isArray(chatRows)) {
+          const convPartners = new Set();
+          let unread = 0;
+          chatRows.forEach((m) => {
+            const partnerId = m.sender_id === user.id ? m.receiver_id : m.sender_id;
+            if (partnerId) convPartners.add(partnerId);
+            if (m.receiver_id === user.id && m.sender_id) {
+              const lastRead = localStorage.getItem(`veernxt_msg_read_${user.id}_${m.sender_id}`) || '';
+              if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
+                unread += 1;
+              }
+            }
+          });
+          setMessageCount(convPartners.size);
+          setUnreadMessagesCount(unread);
+        } else {
+          setMessageCount(0);
+          setUnreadMessagesCount(0);
+        }
       } catch {
-        setMessageCount(activeConns.length);
+        setMessageCount(0);
+        setUnreadMessagesCount(0);
       }
 
     } catch (err) {
@@ -546,7 +566,14 @@ const Network = () => {
               Pending Invitations {pendingRequests.length > 0 && <span className="network-nav-badge">{pendingRequests.length}</span>}
             </button>
             <button type="button" onClick={focusPeopleSearch}>Find People</button>
-            <button type="button" onClick={() => goTo('/messaging')}>Messages</button>
+            <button type="button" onClick={() => goTo('/messaging')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              Messages
+              {unreadMessagesCount > 0 && (
+                <span style={{ background: '#dc2626', color: '#fff', fontSize: '0.7rem', fontWeight: 800, padding: '0.05rem 0.45rem', borderRadius: '999px' }}>
+                  {unreadMessagesCount}
+                </span>
+              )}
+            </button>
           </nav>
 
           <div className="network-verify-card">
@@ -732,9 +759,19 @@ const Network = () => {
                 <strong>—</strong>
                 <span>Profile Views</span>
               </div>
-              <div className="network-overview-stat">
+              <div className="network-overview-stat" style={{ position: 'relative' }}>
                 <strong>{messageCount}</strong>
                 <span>Messages</span>
+                {unreadMessagesCount > 0 && (
+                  <span style={{
+                    position: 'absolute', top: 6, right: 6,
+                    background: '#dc2626', color: '#fff',
+                    fontSize: '0.65rem', fontWeight: 800,
+                    padding: '0.1rem 0.4rem', borderRadius: '999px',
+                  }}>
+                    {unreadMessagesCount} new
+                  </span>
+                )}
               </div>
             </div>
           </div>

@@ -44,10 +44,10 @@ export default function QuizCenter() {
   const location = useLocation();
   const activeSubjectKey = searchParams.get('subject');
   const activeExamId = searchParams.get('exam');
-  const [showAll, setShowAll] = useState(!activeExamId);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
-    setShowAll(!activeExamId);
+    setShowAll(false);
   }, [activeExamId]);
 
   useEffect(() => {
@@ -62,7 +62,12 @@ export default function QuizCenter() {
             .maybeSingle();
           if (profileRow) {
             setProfile(profileRow);
-            const examIdToLoad = activeExamId || (profileRow.recommendations || [])[0]?.exam_id;
+            const recs = profileRow.recommendations || [];
+            const examIdToLoad = activeExamId || recs[0]?.exam_id;
+            const recExamIds = activeExamId
+              ? [activeExamId]
+              : [...new Set(recs.flatMap((r) => [r.lc_exam_id, r.exam_id]).filter(Boolean))];
+
             if (examIdToLoad) {
               try {
                 const res = await fetch(`/api/exams?examId=${encodeURIComponent(examIdToLoad)}`);
@@ -78,26 +83,31 @@ export default function QuizCenter() {
               } catch (e) {
                 console.error('Error fetching target exam subjects:', e);
               }
+            }
 
+            if (recExamIds.length > 0) {
               try {
-                const { data: mapRows } = await supabase
-                  .from('lc_exam_quiz_map')
-                  .select('quiz_id')
-                  .eq('exam_id', examIdToLoad);
-                if (mapRows && mapRows.length > 0) {
-                  setMappedQuizIds(new Set(mapRows.map((r) => r.quiz_id)));
-                } else {
-                  const { data: linked } = await supabase
-                    .from('quizzes')
-                    .select('id')
-                    .eq('lc_exam_id', examIdToLoad)
-                    .eq('category', 'Mock Test');
-                  if (linked && linked.length > 0) setMappedQuizIds(new Set(linked.map((r) => r.id)));
+                const [{ data: mapRows }, { data: linked }] = await Promise.all([
+                  supabase.from('lc_exam_quiz_map').select('quiz_id').in('exam_id', recExamIds),
+                  supabase.from('quizzes').select('id').in('lc_exam_id', recExamIds).eq('category', 'Mock Test'),
+                ]);
+                const combined = new Set([
+                  ...(mapRows || []).map((r) => r.quiz_id),
+                  ...(linked || []).map((r) => r.id),
+                ]);
+                if (combined.size > 0) {
+                  setMappedQuizIds(combined);
+                } else if (!activeExamId) {
+                  setShowAll(true);
                 }
               } catch (e) {
                 console.warn('lc_exam_quiz_map query fallback:', e);
               }
+            } else if (!activeExamId) {
+              setShowAll(true);
             }
+          } else if (!activeExamId) {
+            setShowAll(true);
           }
 
           // Fetch user's previous attempts to compute completion status & score
@@ -521,7 +531,7 @@ export default function QuizCenter() {
               color: '#15803d',
               fontWeight: 700,
             }}>
-              <span>{showAll ? 'Showing all mock tests' : mappedQuizIds ? `🎯 Focused for: ${targetExam.name}` : `Related tests for: ${targetExam.name}`}</span>
+              <span>{showAll ? 'Showing all mock tests' : activeExamId ? `🎯 Focused for: ${targetExam.name}` : '🎯 Focused for your recommended exams'}</span>
               <button
                 type="button"
                 onClick={() => setShowAll((v) => !v)}
@@ -530,7 +540,7 @@ export default function QuizCenter() {
                   cursor: 'pointer', fontSize: '0.78rem', fontWeight: 800, textDecoration: 'underline', padding: 0
                 }}
               >
-                {showAll ? `Only ${targetExam.name}` : 'Show all tests'}
+                {showAll ? (activeExamId ? `Only ${targetExam.name}` : 'Only recommended tests') : 'Show all tests'}
               </button>
             </div>
           )}

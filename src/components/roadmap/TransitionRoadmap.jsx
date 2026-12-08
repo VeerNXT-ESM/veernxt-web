@@ -206,7 +206,7 @@ const STAGES = [
       'In military operations, debriefing is mandatory. Treat every mock test the same way: diagnose why an error occurred (knowledge gap, calculation rush, or misread question) and re-drill that exact topic until 100% resolved.',
     pillars: [
       {
-        title: 'AI Error Classification',
+        title: 'Error Classification',
         desc: 'Instant diagnostic breaking down misses into "Concept Gap", "Calculation Slip", or "Time Pressure Rush".',
         icon: RefreshCw,
       },

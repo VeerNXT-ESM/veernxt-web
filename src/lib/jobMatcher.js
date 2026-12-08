@@ -210,8 +210,10 @@ export function scoreJobsForProfile(jobs, profile) {
   const domicile   = normalizeState(rawStates[0] || profile.stateOfDomicile || '');
 
   const prefBuckets = new Set(normalisePreferences(rawPrefs));
-  // "Anywhere in India" always unlocks Central Govt preference
-  if (relocation === 'Anywhere in India') prefBuckets.add('CENTRAL_GOVT');
+  const explicitTracks = new Set(rawPrefs.map((p) => String(p || '').trim().toUpperCase().replace(/\s+/g, '_')).filter(Boolean));
+  const COARSE_BUCKETS = new Set(['CENTRAL_GOVT', 'STATE_GOVT', 'BANKING_PSU', 'OTHER_GOVT', 'PRIVATE', 'ENTREPRENEURSHIP']);
+  const selectedCoarse = new Set([...explicitTracks].filter((t) => COARSE_BUCKETS.has(t)));
+  if (relocation === 'Anywhere in India' && explicitTracks.size === 0) prefBuckets.add('CENTRAL_GOVT');
 
   // Build trade keyword set from the profile's trade + skills
   const tradeKeywords = new Set();
@@ -261,17 +263,25 @@ export function scoreJobsForProfile(jobs, profile) {
     const allText      = `${titleLower} ${bodyLower} ${notesLower} ${tagsText}`;
     const careerTrack  = job.careerTrack || job.career_track || null;
 
-    // ── Signal 1: Career Track × Preference Alignment (max 35 pts) ──────────
-    if (careerTrack) {
+    // ── Signal 1: Career Track × Preference Alignment (max 45 pts) ──────────
+    const trackUpper = (careerTrack || '').toUpperCase();
+    const isExactTrackMatch = explicitTracks.size > 0 && (
+      explicitTracks.has(trackUpper) ||
+      (explicitTracks.has('AGRICULTURE') && (trackUpper === 'FOREST' || /\b(agricult|forest|horticult|veterinary|krishi)\b/.test(allText))) ||
+      (explicitTracks.has('PRIVATE') && (trackUpper === 'PRIVATE' || trackUpper === 'SECURITY' || trackUpper === 'TRANSPORT' || trackUpper === 'ENGINEERING'))
+    );
+    if (isExactTrackMatch) {
+      score += 45;
+      reasons.push('Matches your career preference');
+    } else if (careerTrack && selectedCoarse.size > 0) {
       const trackBuckets = TRACK_TO_PREFERENCE_BUCKET[careerTrack] || [];
-      const matchedBuckets = trackBuckets.filter(b => prefBuckets.has(b));
+      const matchedBuckets = trackBuckets.filter(b => selectedCoarse.has(b));
       if (matchedBuckets.length > 0) {
         score += 35;
         reasons.push('Matches your career preference');
-      } else if (prefBuckets.size > 0 && trackBuckets.length > 0) {
-        // Partial: track exists but not in user's selected buckets
-        score += 5;
       }
+    } else if (explicitTracks.size > 0 && careerTrack) {
+      score -= 20;
     }
 
     // ── Signal 2: Trade / Skill Keyword Match (max 30 pts) ──────────────────
@@ -529,9 +539,29 @@ export function matchJobsV2ForRecommendations(allJobs, recommendations, profile)
   // Supplement if fewer than 10 matched directly to the top exams
   const candidateTracks = (profile?.careerPreferences || profile?.preferred_sectors || []).map(t => String(t).toUpperCase());
   const candidateTrade = (profile?.armCorpsTrade || profile?.trade || '').toLowerCase();
+  const userStates = [
+    profile?.stateOfDomicile,
+    ...(Array.isArray(profile?.preferred_states) ? profile.preferred_states : []),
+    ...(Array.isArray(profile?.preferredStates) ? profile.preferredStates : []),
+  ].map((s) => normalizeState(s)).filter(Boolean);
+  const INDIAN_STATES = Object.keys(STATE_CITY_HINTS).concat([
+    'uttarakhand', 'himachal pradesh', 'bihar', 'jharkhand', 'odisha', 'assam',
+    'chhattisgarh', 'goa', 'jammu', 'kashmir', 'ladakh', 'delhi', 'chandigarh',
+    'puducherry', 'sikkim', 'tripura', 'manipur', 'meghalaya', 'mizoram', 'nagaland', 'arunachal pradesh',
+  ]);
 
   const supplement = allJobs
-    .filter(j => !seenIds.has(j.job_id || j.id || j.url))
+    .filter(j => {
+      if (seenIds.has(j.job_id || j.id || j.url)) return false;
+      if (userStates.length > 0) {
+        const locHay = `${j.title || ''} ${j.location || ''} ${j.state_ut || ''}`.toLowerCase();
+        const isAllIndia = /\ball india\b|\bcentral\b|\bpan india\b/.test(locHay);
+        const matchesUserState = userStates.some((st) => locHay.includes(st));
+        const mentionsOtherState = INDIAN_STATES.some((st) => !userStates.includes(st) && locHay.includes(st));
+        if (!isAllIndia && !matchesUserState && mentionsOtherState) return false;
+      }
+      return true;
+    })
     .map(job => {
       const fullText = `${job.title} ${(job.tags || []).join(' ')} ${job.ai_description || ''}`.toLowerCase();
       let score = 35;
@@ -539,8 +569,12 @@ export function matchJobsV2ForRecommendations(allJobs, recommendations, profile)
 
       const jobTrack = (job.career_track || job.careerTrack || '').toUpperCase();
       if (candidateTracks.some(t => t === jobTrack || fullText.includes(t.toLowerCase()))) {
-        score += 25;
+        score += 30;
         reasons.push(`Career Preference: ${jobTrack}`);
+      }
+      if (userStates.length > 0 && userStates.some((st) => `${job.title || ''} ${job.location || ''}`.toLowerCase().includes(st))) {
+        score += 20;
+        reasons.push('Home / Preferred State');
       }
       if (candidateTrade && fullText.includes(candidateTrade)) {
         score += 25;
@@ -926,6 +960,45 @@ export function getRecommendedCivilianRoles(profile = {}) {
       matchScore: 91,
       reason: 'Matches your Judiciary career preference and administrative discipline.',
       tags: ['Judiciary', 'Legal Admin', 'Court Services'],
+    });
+  }
+  if (prefs.includes('AGRICULTURE')) {
+    roles.unshift({
+      id: 'role-agri-forest',
+      title: 'Forest Range Officer / Agriculture Field Supervisor',
+      company: 'State Forest Dept, NABARD & Agri-Business Corporations',
+      career_track: 'AGRICULTURE',
+      location: loc,
+      salary: '₹4.5L – ₹8.2L / year',
+      matchScore: 95,
+      reason: 'Matches your Agriculture & Forest Services preference and outdoor field leadership.',
+      tags: ['Agriculture & Forest', 'Field Leadership', 'ESM Quota'],
+    });
+  }
+  if (prefs.includes('PRIVATE')) {
+    roles.unshift({
+      id: 'role-private-ops',
+      title: 'Operations, Logistics & Facility Security Manager',
+      company: 'Tata, Reliance, Mahindra, Amazon & Corporate Enterprises',
+      career_track: 'PRIVATE',
+      location: loc,
+      salary: '₹6.0L – ₹12.0L / year',
+      matchScore: 96,
+      reason: 'Matches your Corporate & Private Sector preference with veteran leadership placement.',
+      tags: ['Corporate & Private', 'Veteran Hiring', 'Operations'],
+    });
+  }
+  if (prefs.includes('ENTREPRENEURSHIP')) {
+    roles.unshift({
+      id: 'role-entrepreneur-dgr',
+      title: 'DGR Security Agency / Veteran MSME & Mudra Venture',
+      company: 'DGR Empanelment, PMEGP & Mudra Scheme (up to ₹20L)',
+      career_track: 'ENTREPRENEURSHIP',
+      location: loc,
+      salary: 'Self-Employed / Venture',
+      matchScore: 95,
+      reason: 'Matches your Business & Entrepreneurship preference with DGR & MSME capital support.',
+      tags: ['Business & Entrepreneurship', 'DGR Support', 'MUDRA / PMEGP'],
     });
   }
 

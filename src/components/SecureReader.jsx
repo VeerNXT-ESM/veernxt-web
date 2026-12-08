@@ -856,6 +856,7 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
               chapterTitle={activeChapter?.title}
               chapters={chapters}
               onChapterSelect={(i) => { setPagedInitial(0); setActiveChapterIndex(i); }}
+              onOpenIndex={() => setTocOpen(true)}
               initialPage={pagedInitialPage}
               onPageChange={handlePageChange}
               onChapterStep={stepChapter}
@@ -1271,6 +1272,17 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
           border-color: rgba(212, 165, 87, 0.45);
           color: #ffffff;
           box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+        .reader-nav-paged .nav-listen-btn {
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(212, 165, 87, 0.32);
+          color: #f7eedd;
+        }
+        .reader-nav-paged .nav-listen-btn:hover,
+        .reader-nav-paged .nav-listen-btn.active {
+          background: rgba(212, 165, 87, 0.24);
+          border-color: rgba(212, 165, 87, 0.6);
+          color: #ffffff;
         }
         .reader-nav-paged .rts-trigger {
           background: rgba(255, 255, 255, 0.08);

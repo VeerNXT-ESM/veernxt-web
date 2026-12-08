@@ -60,24 +60,41 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
           .eq('status', 'accepted')
           .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
 
-        // Fetch distinct message partners from public.chat_messages
-        const { data: sentMsgs } = await supabase
+        // Fetch message history metadata from public.chat_messages
+        const { data: allUserMsgs } = await supabase
           .from('chat_messages')
-          .select('receiver_id')
-          .eq('sender_id', user.id);
-        const { data: recMsgs } = await supabase
-          .from('chat_messages')
-          .select('sender_id')
-          .eq('receiver_id', user.id);
+          .select('sender_id, receiver_id, content, created_at')
+          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+          .order('created_at', { ascending: false });
 
         const partnerIds = new Set();
+        const partnerMeta = {};
         if (activeConns) {
           activeConns.forEach(c => {
             partnerIds.add(c.sender_id === user.id ? c.receiver_id : c.sender_id);
           });
         }
-        if (sentMsgs) sentMsgs.forEach(m => partnerIds.add(m.receiver_id));
-        if (recMsgs) recMsgs.forEach(m => partnerIds.add(m.sender_id));
+        if (allUserMsgs) {
+          allUserMsgs.forEach(m => {
+            const pid = m.sender_id === user.id ? m.receiver_id : m.sender_id;
+            if (!pid) return;
+            partnerIds.add(pid);
+            if (!partnerMeta[pid]) {
+              partnerMeta[pid] = {
+                hasMessages: true,
+                lastMessage: m.content || '',
+                lastMessageAt: m.created_at,
+                unreadCount: 0,
+              };
+            }
+            if (m.receiver_id === user.id) {
+              const lastRead = localStorage.getItem(`veernxt_msg_read_${user.id}_${pid}`) || '';
+              if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
+                partnerMeta[pid].unreadCount += 1;
+              }
+            }
+          });
+        }
 
         // Resolve profiles for all partnerIds
         const idsArray = Array.from(partnerIds);
@@ -132,7 +149,7 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
 
         if (idsArray.length > 0) {
           resolvedRecipients = idsArray.map(id => {
-            return lookup[id] || {
+            const base = lookup[id] || {
               id,
               full_name: 'VeerNXT Member',
               headline: 'Transitioning Member',
@@ -140,6 +157,19 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
               veer_score: 80,
               initials: 'VM'
             };
+            const meta = partnerMeta[id] || { hasMessages: false, lastMessage: '', lastMessageAt: null, unreadCount: 0 };
+            return {
+              ...base,
+              ...meta,
+              hasUnread: meta.unreadCount > 0,
+            };
+          });
+          // Sort by most recent message first, then unread, then name
+          resolvedRecipients.sort((a, b) => {
+            if (a.lastMessageAt && b.lastMessageAt) return new Date(b.lastMessageAt) - new Date(a.lastMessageAt);
+            if (a.lastMessageAt) return -1;
+            if (b.lastMessageAt) return 1;
+            return (a.full_name || '').localeCompare(b.full_name || '');
           });
         }
 
@@ -259,6 +289,13 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
 
         if (error) throw error;
         setMessages(data || []);
+        // Mark this conversation as read
+        try {
+          localStorage.setItem(`veernxt_msg_read_${currentUser.id}_${selectedRecipient.id}`, new Date().toISOString());
+          setConversations(prev => prev.map(c =>
+            c.id === selectedRecipient.id ? { ...c, unreadCount: 0, hasUnread: false } : c
+          ));
+        } catch { /* ignore */ }
       } catch (err) {
         console.warn('Fallback to local memory dialogue feed:', err.message);
       }
@@ -515,10 +552,12 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
         <div className="conversations-feed-list">
           {(() => {
             const q = (searchQuery || '').trim().toLowerCase();
+            const hasAnyMessageThreads = conversations.some(c => c.hasMessages);
             const filteredConvs = conversations.filter((partner) => {
               if (q && !(partner.full_name || '').toLowerCase().includes(q) && !(partner.headline || '').toLowerCase().includes(q)) {
                 return false;
               }
+              if (activeTab === 'Focused') return hasAnyMessageThreads ? partner.hasMessages : true;
               if (activeTab === 'Connections') return partner.role !== 'employer';
               if (activeTab === 'Jobs') return partner.role === 'employer';
               if (activeTab === 'Unread') return (partner.unreadCount || 0) > 0 || partner.hasUnread;
@@ -557,12 +596,19 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
               <div className="partner-details">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="partner-name">{partner.full_name}</span>
-                  <span className="partner-date-tag" style={{ textTransform: 'uppercase', fontSize: '0.65rem', fontWeight: 800, color: 'var(--ios-olive)', background: 'rgba(75,107,50,0.08)', padding: '0.1rem 0.4rem', borderRadius: '100px' }}>
-                    {partner.role === 'employer' ? 'Recruiter' : 'Veteran'}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    {(partner.unreadCount > 0 || partner.hasUnread) && (
+                      <span style={{ background: '#dc2626', color: '#fff', fontSize: '0.62rem', fontWeight: 800, padding: '0.05rem 0.38rem', borderRadius: '999px' }}>
+                        {partner.unreadCount || 1}
+                      </span>
+                    )}
+                    <span className="partner-date-tag" style={{ textTransform: 'uppercase', fontSize: '0.65rem', fontWeight: 800, color: 'var(--ios-olive)', background: 'rgba(75,107,50,0.08)', padding: '0.1rem 0.4rem', borderRadius: '100px' }}>
+                      {partner.role === 'employer' ? 'Recruiter' : 'Veteran'}
+                    </span>
+                  </div>
                 </div>
-                <p className="partner-snippet" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '200px' }}>
-                  {partner.headline}
+                <p className="partner-snippet" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '200px', fontWeight: partner.hasUnread ? 700 : 400 }}>
+                  {partner.lastMessage || partner.headline}
                 </p>
               </div>
             </div>
@@ -592,6 +638,40 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
 
             {/* Message Dialogue History */}
             <div className="chat-history-container">
+              {messages.length === 0 && (
+                <div style={{ margin: 'auto', textAlign: 'center', padding: '2rem 1.25rem', maxWidth: '420px', color: '#64748b' }}>
+                  <p style={{ fontSize: '0.9rem', fontWeight: 600, color: '#1e293b', marginBottom: '0.4rem' }}>
+                    Connected with {selectedRecipient.full_name}
+                  </p>
+                  <p style={{ fontSize: '0.8rem', marginBottom: '1rem', lineHeight: 1.5 }}>
+                    No messages yet. Start the conversation with a quick greeting:
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'center' }}>
+                    {[
+                      `Hi ${selectedRecipient.full_name?.split(' ')[0] || 'there'}, great to connect on VeerNXT!`,
+                      'Would love to learn about your transition journey.',
+                    ].map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        onClick={() => handleSendMessage(starter)}
+                        style={{
+                          padding: '0.45rem 0.85rem',
+                          borderRadius: '999px',
+                          border: '1px solid rgba(75,107,50,0.3)',
+                          background: 'rgba(75,107,50,0.07)',
+                          color: '#2e4a1f',
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {starter}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {messages.map(msg => {
                 const isMe = msg.sender_id === currentUser?.id;
                 const timeString = msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '8:59 AM';

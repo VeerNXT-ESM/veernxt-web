@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import HTMLFlipBook from 'react-pageflip';
-import { ChevronLeft, ChevronRight, Volume2, VolumeX, Gauge, CheckCircle2, BookOpen, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Volume2, VolumeX, Gauge, CheckCircle2, BookOpen, Sparkles, List } from 'lucide-react';
 import { useReaderTheme } from '../theme/useReaderTheme';
 import { usePagination } from './usePagination';
 import { playFlipSound, unlockAudio } from './pageSound';
@@ -44,7 +44,7 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
  */
 export default function PaginatedReader({
   mode, items, bookTitle, chapterIndex, chapterCount, chapterTitle, chapters,
-  initialPage, onPageChange, onChapterStep, onChapterSelect,
+  initialPage, onPageChange, onChapterStep, onChapterSelect, onOpenIndex,
   soundOn, onSoundChange, speed, onSpeedChange, activeBlockId,
 }) {
   const { fontScale, themeId } = useReaderTheme();
@@ -399,7 +399,9 @@ export default function PaginatedReader({
                 <p className="pr-end-chap-name">{chapterTitle}</p>
                 {canNextChapter ? (
                   <div className="pr-end-next-box">
-                    <span className="pr-end-next-tag">UP NEXT · CHAPTER {nextChapNumber}</span>
+                    <span className="pr-end-next-tag">
+                      {/^\d+[\.\):\-]\s+/.test(nextChapTitle || '') ? 'UP NEXT' : `UP NEXT · CHAPTER ${nextChapNumber}`}
+                    </span>
                     <h4 className="pr-end-next-title">{nextChapTitle}</h4>
                     <button
                       type="button"
@@ -435,11 +437,13 @@ export default function PaginatedReader({
           <div className="pr-next-chap-leaf">
             <div className="pr-next-chap-inner">
               <span className="pr-next-tag">UP NEXT</span>
-              <h2 className="pr-next-head">Chapter {nextChapNumber}</h2>
+              {!/^\d+[\.\):\-]\s+/.test(nextChapTitle || '') && (
+                <h2 className="pr-next-head">Chapter {nextChapNumber}</h2>
+              )}
               <h3 className="pr-next-subhead">{nextChapTitle}</h3>
               <div className="pr-next-loading-pill">
                 <Sparkles size={14} className="pr-sparkle-anim" />
-                <span>Turning to Chapter {nextChapNumber}…</span>
+                <span>{/^\d+[\.\):\-]\s+/.test(nextChapTitle || '') ? 'Turning to next chapter…' : `Turning to Chapter ${nextChapNumber}…`}</span>
               </div>
             </div>
           </div>
@@ -554,6 +558,19 @@ export default function PaginatedReader({
       </div>
 
       <div className="pr-controls">
+        {chapters && chapters.length > 1 && onOpenIndex && (
+          <button
+            type="button"
+            className="pr-ctl"
+            onClick={onOpenIndex}
+            title="Open Book Index"
+            aria-label="Open Book Index"
+            style={{ width: 'auto', padding: '0 0.65rem', gap: '0.35rem', fontSize: '0.76rem', fontWeight: 700 }}
+          >
+            <List size={15} />
+            <span>Index</span>
+          </button>
+        )}
         {chapters && chapters.length > 1 && (
           <select
             className="pr-chapsel"
@@ -561,7 +578,11 @@ export default function PaginatedReader({
             aria-label="Chapter"
             onChange={(e) => onChapterSelect?.(parseInt(e.target.value, 10))}
           >
-            {chapters.map((c, i) => <option key={c.id || i} value={i}>{i + 1}. {c.title}</option>)}
+            {chapters.map((c, i) => (
+              <option key={c.id || i} value={i}>
+                {/^\d+[\.\):\-]\s+/.test(c.title || '') ? c.title : `${i + 1}. ${c.title}`}
+              </option>
+            ))}
           </select>
         )}
         <span className="pr-count">Page {shownLabel} of {total || '…'}</span>
