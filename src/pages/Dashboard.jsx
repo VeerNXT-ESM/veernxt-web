@@ -312,19 +312,38 @@ const Dashboard = () => {
 
       if (error) throw error;
 
+      let updatedRawData = null;
       if (profile?.raw_profile_data) {
-        const updatedRawData = {
+        updatedRawData = {
           ...profile.raw_profile_data,
           fullName: editFormData.full_name,
           serviceBranch: editFormData.service_branch,
           rank: editFormData.rank,
+          roleAppointment: editFormData.rank || profile.raw_profile_data.roleAppointment,
           serviceYears: editFormData.years_of_service,
-          educationLevel: editFormData.education_level
+          educationLevel: editFormData.education_level,
+          highestQualification: editFormData.education_level || profile.raw_profile_data.highestQualification,
+          stateOfDomicile: (editFormData.preferred_states && editFormData.preferred_states[0]) || profile.raw_profile_data.stateOfDomicile,
+          preferredStates: editFormData.preferred_states || profile.raw_profile_data.preferredStates,
+          specificSkills: editFormData.skills || profile.raw_profile_data.specificSkills,
         };
         await supabase
           .from('user_profiles')
           .update({ raw_profile_data: updatedRawData })
           .eq('id', session.user.id);
+
+        try {
+          const { data: { session: curSession } } = await supabase.auth.getSession();
+          const token = curSession?.access_token;
+          await axios.post('/api/profile/recommend?topN=10', {
+            ...updatedRawData,
+            priorityTracks: updatedRawData.careerPreferences || [],
+          }, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+        } catch (recErr) {
+          console.warn('Auto-recalculate after profile edit failed:', recErr);
+        }
       }
 
       alert("Profile updated successfully!");
