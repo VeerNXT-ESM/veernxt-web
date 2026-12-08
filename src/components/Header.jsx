@@ -70,25 +70,31 @@ const Header = () => {
   return (
     <header className={`linkedin-header${isEmployer ? ' is-employer' : ''}`}>
       <div className="header-container">
-        {/* Left Side: Logo */}
+        {/* Left Side: Logo + VeerNXT Branding */}
         <div className="header-left">
           <Link to="/dashboard" className="logo-link">
             <img src="/logo.png" alt="VeerNXT" className="logo-img" />
+            <div className="brand-text-group">
+              <span className="brand-wordmark">Veer<span>NXT</span></span>
+              <span className="brand-tagline">VETERAN TRANSITION</span>
+            </div>
           </Link>
         </div>
 
-        {/* Right Side: Navigation links */}
+        {/* Center/Right: Navigation links */}
         <div className="header-right">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link key={item.to} to={item.to} className={`nav-link-item ${isActive(item) ? 'active' : ''}`} title={item.title}>
-                <Icon size={22} />
-                {item.badge && <span className="dot-badge" style={{ backgroundColor: item.badge }}></span>}
-                <span className="nav-link-label">{item.label}</span>
-              </Link>
-            );
-          })}
+          <nav className="header-nav-pills" aria-label="Primary navigation">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link key={item.to} to={item.to} className={`nav-link-item ${isActive(item) ? 'active' : ''}`} title={item.title}>
+                  <Icon size={16} />
+                  {item.badge && <span className="dot-badge" style={{ backgroundColor: item.badge }}></span>}
+                  <span className="nav-link-label">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
           {!isEmployer && pointsBalance != null && (
             <div style={{ position: 'relative' }}>
@@ -240,25 +246,31 @@ const Header = () => {
 
       <style dangerouslySetInnerHTML={{ __html: `
         .linkedin-header {
-          background: var(--surface);
-          border-bottom: 1px solid var(--border);
+          background: color-mix(in srgb, var(--surface, #ffffff) 92%, transparent);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border-top: 2.5px solid var(--ios-olive, #4b6b32);
+          border-bottom: 1px solid rgba(75, 107, 50, 0.14);
           position: sticky;
           top: 0;
           z-index: 100;
           width: 100%;
-          font-family: -apple-system, system-ui, BlinkMacSystemFont, sans-serif;
-          padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0 0.75rem;
+          font-family: 'Inter', -apple-system, system-ui, BlinkMacSystemFont, sans-serif;
+          padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0 0.55rem;
           display: flex;
           align-items: center;
-          box-shadow: var(--shadow-1);
+          box-shadow: 0 4px 20px -6px rgba(7, 20, 12, 0.08);
           transition: background-color 0.2s ease, border-color 0.2s ease;
         }
         .header-container {
           width: 100%;
-          padding: 0 14px;
+          max-width: 1640px;
+          margin: 0 auto;
+          padding: 0 clamp(14px, 2.5vw, 28px);
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: 1rem;
           height: 100%;
         }
         .header-left {
@@ -267,58 +279,93 @@ const Header = () => {
           gap: 0.75rem;
           flex-shrink: 0;
         }
+        .logo-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.65rem;
+          text-decoration: none;
+        }
         .logo-img {
-          height: 60px;
+          height: 44px;
           width: auto;
           object-fit: contain;
-          border-radius: 4px;
+          border-radius: 6px;
           display: block;
+        }
+        .brand-text-group {
+          display: flex;
+          flex-direction: column;
+          line-height: 1;
+        }
+        .brand-wordmark {
+          font-size: 1.18rem;
+          font-weight: 900;
+          letter-spacing: -0.03em;
+          color: var(--ios-text, #0f172a);
+        }
+        .brand-wordmark span {
+          color: var(--ios-olive, #4b6b32);
+        }
+        .brand-tagline {
+          font-size: 0.56rem;
+          font-weight: 800;
+          letter-spacing: 0.16em;
+          color: #9a7b2c;
+          margin-top: 2px;
         }
         .header-right {
           display: flex;
           align-items: center;
-          gap: 1.25rem;
+          gap: 0.65rem;
           height: 100%;
         }
-        .nav-link-item {
+        .header-nav-pills {
           display: flex;
-          flex-direction: column;
+          align-items: center;
+          gap: 0.25rem;
+          padding: 0.25rem;
+          border-radius: 14px;
+          background: rgba(75, 107, 50, 0.05);
+          border: 1px solid rgba(75, 107, 50, 0.1);
+        }
+        .nav-link-item {
+          display: inline-flex;
+          flex-direction: row;
           align-items: center;
           justify-content: center;
-          gap: 0.25rem;
+          gap: 0.42rem;
           color: var(--text-secondary);
           text-decoration: none;
-          padding: 0.5rem 0.4rem;
+          padding: 0.46rem 0.72rem;
+          border-radius: 10px;
           cursor: pointer;
           position: relative;
-          transition: all 0.15s;
+          border: 1px solid transparent;
+          transition: all 0.15s ease;
         }
         .nav-link-label {
-          font-size: 0.68rem;
-          font-weight: 600;
+          font-size: 0.76rem;
+          font-weight: 650;
           line-height: 1;
           white-space: nowrap;
         }
         .nav-link-item:hover {
           color: var(--ios-text);
+          background: rgba(75, 107, 50, 0.08);
         }
         .nav-link-item.active {
-          color: var(--ios-olive);
+          color: #ffffff;
+          background: var(--ios-olive, #4b6b32);
+          border-color: var(--ios-olive, #4b6b32);
+          box-shadow: 0 2px 8px rgba(75, 107, 50, 0.25);
         }
         .nav-link-item.active::after {
-          content: '';
-          position: absolute;
-          bottom: 0;
-          left: 10%;
-          right: 10%;
-          height: 3px;
-          background: var(--ios-olive-fill, var(--ios-olive));
-          border-radius: 99px;
+          display: none;
         }
         .dot-badge {
           position: absolute;
-          top: 6px;
-          right: 3px;
+          top: 4px;
+          right: 4px;
           width: 7px;
           height: 7px;
           min-width: 7px;
@@ -544,6 +591,7 @@ const Header = () => {
           .linkedin-header {
             padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0 0.5rem;
           }
+          .header-nav-pills,
           .nav-link-item,
           .header-right > .points-pill,
           .header-theme-toggle-wrap {
