@@ -381,8 +381,12 @@ export default function StudyMaterialsPage() {
 
         // Guarantee state-specific GS book is present for State / UT exams
         const stateRegex = /(Rajasthan|Madhya Pradesh|Maharashtra|Gujarat|Haryana|Himachal Pradesh|Himachal|Punjab|Odisha|West Bengal|Uttar Pradesh|Bihar|Jharkhand|Chhattisgarh|Assam|Karnataka|Kerala|Tamil Nadu|TamilNadu|Andhra Pradesh|Andhra|Telangana|Arunachal Pradesh|Arunachal|Delhi|Jammu & Kashmir|Jammu|Ladakh|Uttarakhand|Goa|Chandigarh|Puducherry|Lakshadweep|Manipur|Meghalaya|Mizoram|Tripura)/i;
-        const detState = selectedExam?.region?.name || (selectedExam?.name ? selectedExam.name.match(stateRegex)?.[1] : '') || '';
-        const isStExam = (selectedExam?.region?.level === 'state' || selectedExam?.region?.level === 'ut') || Boolean(detState);
+        const rawRegionName = selectedExam?.region?.name || '';
+        const detState =
+          (rawRegionName && !/^(central|all\s*india|national)$/i.test(rawRegionName.trim()) ? rawRegionName : '') ||
+          (selectedExam?.name ? selectedExam.name.match(stateRegex)?.[1] : '') ||
+          '';
+        const isStExam = (selectedExam?.region?.level === 'state' || selectedExam?.region?.level === 'ut') && Boolean(detState);
 
         if (isStExam && detState) {
           const hasStateGS = resRows.some((r) => {
@@ -418,13 +422,13 @@ export default function StudyMaterialsPage() {
   // Dynamically build book cards for the exam
   const booksWithCombinations = useMemo(() => {
     const stateRegex = /(Rajasthan|Madhya Pradesh|Maharashtra|Gujarat|Haryana|Himachal Pradesh|Himachal|Punjab|Odisha|West Bengal|Uttar Pradesh|Bihar|Jharkhand|Chhattisgarh|Assam|Karnataka|Kerala|Tamil Nadu|TamilNadu|Andhra Pradesh|Andhra|Telangana|Arunachal Pradesh|Arunachal|Delhi|Jammu & Kashmir|Jammu|Ladakh|Uttarakhand|Goa|Chandigarh|Puducherry|Lakshadweep|Manipur|Meghalaya|Mizoram|Tripura)/i;
+    const rawRegionName = selectedExam?.region?.name || '';
     const detectedState =
-      selectedExam?.region?.name ||
+      (rawRegionName && !/^(central|all\s*india|national)$/i.test(rawRegionName.trim()) ? rawRegionName : '') ||
       (selectedExam?.name ? selectedExam.name.match(stateRegex)?.[1] : '') ||
       '';
     const isStateOrUt =
-      selectedExam?.region?.level === 'state' ||
-      selectedExam?.region?.level === 'ut' ||
+      (selectedExam?.region?.level === 'state' || selectedExam?.region?.level === 'ut' || !!detectedState) &&
       !!detectedState;
 
     // If we have linked rows from the database, build distinct books
@@ -454,9 +458,10 @@ export default function StudyMaterialsPage() {
         }
       }
 
-      // 1. State-specific GS Book (if State/UT exam or state book mapped)
-      if (stateGSRow || (isStateOrUt && detectedState)) {
-        const stName = detectedState || (stateGSRow?.title ? stateGSRow.title.replace(/gs|book|si|constable|guide/gi, '').trim() : 'State');
+      // 1. State-specific GS Book (if State/UT exam or state book mapped — never synthesize "Central GS")
+      if ((stateGSRow || (isStateOrUt && detectedState))) {
+        const stName = detectedState || (stateGSRow?.title ? stateGSRow.title.replace(/gs|book|si|constable|guide/gi, '').trim() : '');
+        if (stName && !/^(central|all\s*india|national|state)$/i.test(stName.trim())) {
         const stSlug = stName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         const stCover = getBookCoverUrl(stateGSRow?.title || `${stSlug}-gs`, stName);
         items.push({
@@ -476,6 +481,7 @@ export default function StudyMaterialsPage() {
           spineColor: '#064e3b',
         });
         seenSubjects.add('state-gs');
+        }
       }
 
       // 2. General GS & GK Book (only include when an actual resource with content exists)

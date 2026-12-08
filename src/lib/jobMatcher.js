@@ -198,16 +198,85 @@ function safeArray(val) {
   return [];
 }
 
+// ─── Comprehensive Indian state & state-board detection for jobs/quizzes ────
+export const JOB_STATE_PATTERNS = [
+  { state: 'uttar pradesh', re: /\b(uttar\s*pradesh|upsssc|uppsc|uprvunl|upsi|uptgt|upmrcl|nmrc|lmrc|kanpur|noida|lucknow|prayagraj|varanasi)\b/i },
+  { state: 'west bengal', re: /\b(west\s*bengal|wbpsc|wbssc|wbhrb|wbcs|wb\s*police|kolkata)\b/i },
+  { state: 'bihar', re: /\b(bihar|bpsc|bpssc|btsc|patna)\b/i },
+  { state: 'rajasthan', re: /\b(rajasthan|rpsc|rsmssb|jaipur|jodhpur)\b/i },
+  { state: 'punjab', re: /\b(punjab|ppsc|psssb|pstet|ludhiana|amritsar)\b/i },
+  { state: 'haryana', re: /\b(haryana|hpsc|hssc|htet|gurugram|faridabad)\b/i },
+  { state: 'gujarat', re: /\b(gujarat|gpsc|gsssb|gmrc|ahmedabad|surat|vadodara|gandhinagar)\b/i },
+  { state: 'maharashtra', re: /\b(maharashtra|mpsc|mahagenco|mahametro|mmrcl|pune|mumbai|nagpur)\b/i },
+  { state: 'madhya pradesh', re: /\b(madhya\s*pradesh|mppsc|mpesb|vyapam|mpmrcl|bhopal|indore)\b/i },
+  { state: 'tamil nadu', re: /\b(tamil\s*nadu|tnpsc|tnusrb|cmrl|chennai)\b/i },
+  { state: 'karnataka', re: /\b(karnataka|ksp|bmrcl|bengaluru|bangalore)\b/i },
+  { state: 'kerala', re: /\b(kerala|ktet|kmrl|kochi|thiruvananthapuram)\b/i },
+  { state: 'andhra pradesh', re: /\b(andhra\s*pradesh|appsc|visakhapatnam|vijayawada)\b/i },
+  { state: 'telangana', re: /\b(telangana|tspsc|tslprb|hmrl|hyderabad)\b/i },
+  { state: 'odisha', re: /\b(odisha|orissa|opsc|ossc|osssc|bhubaneswar)\b/i },
+  { state: 'jharkhand', re: /\b(jharkhand|jpsc|jssc|ranchi)\b/i },
+  { state: 'chhattisgarh', re: /\b(chhattisgarh|cgpsc|cgvyapam|raipur)\b/i },
+  { state: 'assam', re: /\b(assam|apsc|guwahati)\b/i },
+  { state: 'himachal pradesh', re: /\b(himachal\s*pradesh|hppsc|hpssc|shimla)\b/i },
+  { state: 'uttarakhand', re: /\b(uttarakhand|uttaranchal|ukpsc|uksssc|dehradun|haridwar|nainital)\b/i },
+  { state: 'delhi', re: /\b(delhi|dsssb|dmrc)\b/i },
+  { state: 'jammu & kashmir', re: /\b(jammu|kashmir|jkpsc|jkssb|jktet)\b/i },
+  { state: 'goa', re: /\b(goa\s+govt|goa\s+police|goa\s+psc)\b/i },
+  { state: 'chandigarh', re: /\b(chandigarh)\b/i },
+  { state: 'puducherry', re: /\b(puducherry|pondicherry)\b/i },
+  { state: 'ladakh', re: /\b(ladakh)\b/i },
+  { state: 'sikkim', re: /\b(sikkim)\b/i },
+  { state: 'tripura', re: /\b(tripura)\b/i },
+  { state: 'manipur', re: /\b(manipur)\b/i },
+  { state: 'meghalaya', re: /\b(meghalaya)\b/i },
+  { state: 'mizoram', re: /\b(mizoram)\b/i },
+  { state: 'nagaland', re: /\b(nagaland)\b/i },
+  { state: 'arunachal pradesh', re: /\b(arunachal\s*pradesh)\b/i },
+];
+
+export function detectJobStates(job) {
+  const hay = `${job?.title || ''} ${job?.body || ''} ${job?.location || ''} ${job?.state_ut || ''}`;
+  const found = [];
+  for (const { state, re } of JOB_STATE_PATTERNS) {
+    if (re.test(hay)) found.push(state);
+  }
+  return found;
+}
+
+export function isJobStateCompatible(job, profile) {
+  if (!profile) return true;
+  const userStates = [
+    profile.stateOfDomicile,
+    profile.raw_profile_data?.stateOfDomicile,
+    ...safeArray(profile.preferred_states),
+    ...safeArray(profile.preferredStates),
+  ]
+    .map((s) => normalizeState(s))
+    .filter(Boolean);
+
+  if (userStates.length === 0) return true;
+
+  const jobStates = detectJobStates(job);
+  if (jobStates.length === 0) return true; // Central / All-India / Pan-India job
+  // Compatible if ANY detected state matches user's home/preferred states
+  return jobStates.some((st) => userStates.includes(st));
+}
+
 export function scoreJobsForProfile(jobs, profile) {
   if (!profile || !jobs || jobs.length === 0) return jobs || [];
 
-  const rawPrefs   = safeArray(profile.preferred_sectors || profile.careerPreferences);
-  const rawSkills  = safeArray(profile.skills || profile.specificSkills || profile.militaryCourses);
-  const rawStates  = safeArray(profile.preferred_states || (profile.stateOfDomicile ? [profile.stateOfDomicile] : []));
-  const relocation = profile.relocation || (safeArray(profile.preferred_job_types)[0]) || 'Home State';
-  const trade      = profile.trade || profile.armCorpsTrade || profile.roleAppointment || '';
-  const qual       = profile.education_level || profile.highestQualification || '';
-  const domicile   = normalizeState(rawStates[0] || profile.stateOfDomicile || '');
+  // Hard-filter out other states' state-specific jobs (e.g. BPSC / Gujarat Govt / WB Police for Uttarakhand user)
+  const stateEligibleJobs = jobs.filter((job) => isJobStateCompatible(job, profile));
+  const poolToScore = stateEligibleJobs.length > 0 ? stateEligibleJobs : jobs;
+
+  const rawPrefs   = safeArray(profile.preferred_sectors || profile.careerPreferences || profile.raw_profile_data?.careerPreferences);
+  const rawSkills  = safeArray(profile.skills || profile.specificSkills || profile.militaryCourses || profile.raw_profile_data?.specificSkills);
+  const rawStates  = safeArray(profile.preferred_states || (profile.stateOfDomicile ? [profile.stateOfDomicile] : []) || (profile.raw_profile_data?.stateOfDomicile ? [profile.raw_profile_data.stateOfDomicile] : []));
+  const relocation = profile.relocation || profile.raw_profile_data?.relocation || (safeArray(profile.preferred_job_types)[0]) || 'Home State';
+  const trade      = profile.trade || profile.armCorpsTrade || profile.roleAppointment || profile.raw_profile_data?.armCorpsTrade || '';
+  const qual       = profile.education_level || profile.highestQualification || profile.raw_profile_data?.highestQualification || '';
+  const domicile   = normalizeState(rawStates[0] || profile.stateOfDomicile || profile.raw_profile_data?.stateOfDomicile || '');
 
   const prefBuckets = new Set(normalisePreferences(rawPrefs));
   const explicitTracks = new Set(rawPrefs.map((p) => String(p || '').trim().toUpperCase().replace(/\s+/g, '_')).filter(Boolean));
@@ -251,7 +320,7 @@ export function scoreJobsForProfile(jobs, profile) {
       : [];
 
   // Score each job
-  const scoredJobs = jobs.map(job => {
+  const scoredJobs = poolToScore.map(job => {
     const reasons = [];
     let score = 0;
     let alignedExamName = null;
@@ -444,11 +513,17 @@ export function matchJobsV2ForExam(allJobs, exam) {
   return allJobs
     .map(job => {
       const titleLower = (job.title || '').toLowerCase();
+      // Reject generic state-aggregator listings (e.g. "Gujarat Govt Jobs", "Haryana Govt Jobs")
+      // whose description lists every sector ("metro rail, railway, banks, police...") and causes false matches.
+      if (/govt\.?\s+jobs\b/i.test(titleLower)) {
+        return { ...job, _matchScore: 0, _matchReasons: [], _recommendedExam: exam.exam_name || exam.name };
+      }
       const tagsList = Array.isArray(job.tags) ? job.tags : [];
       const tagsText = tagsList.join(' ').toLowerCase();
       const jobTrack = (job.career_track || job.careerTrack || '').toUpperCase();
       const descSnippet = (job.ai_description || job.aiDescription || job.description || '').slice(0, 400).toLowerCase();
-      const fullText = `${titleLower} ${tagsText} ${descSnippet}`;
+      const titleAndTags = `${titleLower} ${tagsText}`;
+      const fullText = `${titleAndTags} ${descSnippet}`;
 
       let score = 0;
       const reasons = [];
@@ -459,18 +534,22 @@ export function matchJobsV2ForExam(allJobs, exam) {
         reasons.push('Linked Exam ID');
       }
 
-      // 2. Conducting authority match (e.g. IBPS, SSC, Navy, Army, Railway, UPSC)
-      const matchedBody = bodyWords.filter(w => fullText.includes(w));
+      // 2. Conducting authority match — must match title/tags (not just a passing mention in body)
+      const matchedBody = bodyWords.filter(w => titleAndTags.includes(w));
       if (matchedBody.length > 0) {
         score += Math.min(40, matchedBody.length * 20);
         reasons.push(`Authority: ${matchedBody.slice(0, 2).join(', ')}`);
       }
 
-      // 3. Exam role keyword match (e.g. Clerk, Constable, PO, Havildar, Apprentice)
-      const matchedExam = examWords.filter(w => fullText.includes(w));
-      if (matchedExam.length > 0) {
-        score += Math.min(35, matchedExam.length * 15);
-        reasons.push(`Role: ${matchedExam.slice(0, 2).join(', ')}`);
+      // 3. Exam role keyword match — title/tags gives full weight; description-only needs >= 2 distinct words
+      const matchedExamTitle = examWords.filter(w => titleAndTags.includes(w));
+      const matchedExamDesc = examWords.filter(w => !titleAndTags.includes(w) && descSnippet.includes(w));
+      if (matchedExamTitle.length > 0) {
+        score += Math.min(35, matchedExamTitle.length * 15);
+        reasons.push(`Role: ${matchedExamTitle.slice(0, 2).join(', ')}`);
+      } else if (matchedExamDesc.length >= 2) {
+        score += 15;
+        reasons.push(`Role: ${matchedExamDesc.slice(0, 2).join(', ')}`);
       }
 
       // 4. Career track alignment
@@ -514,11 +593,14 @@ export function matchJobsV2ForRecommendations(allJobs, recommendations, profile)
   if (!allJobs || !allJobs.length) return [];
   if (!recommendations || !recommendations.length) return [];
 
+  // Hard-filter out other states' state-specific jobs BEFORE both exam-matching and supplement
+  const stateFilteredJobs = allJobs.filter((j) => isJobStateCompatible(j, profile));
+
   const seenIds = new Set();
   const collected = [];
 
   recommendations.forEach(rec => {
-    const examJobs = matchJobsV2ForExam(allJobs, rec);
+    const examJobs = matchJobsV2ForExam(stateFilteredJobs, rec);
     examJobs.forEach(job => {
       const key = job.job_id || job.id || job.url;
       if (!seenIds.has(key)) {
@@ -537,29 +619,19 @@ export function matchJobsV2ForRecommendations(allJobs, recommendations, profile)
   }
 
   // Supplement if fewer than 10 matched directly to the top exams
-  const candidateTracks = (profile?.careerPreferences || profile?.preferred_sectors || []).map(t => String(t).toUpperCase());
-  const candidateTrade = (profile?.armCorpsTrade || profile?.trade || '').toLowerCase();
+  const candidateTracks = (profile?.careerPreferences || profile?.preferred_sectors || profile?.raw_profile_data?.careerPreferences || []).map(t => String(t).toUpperCase());
+  const candidateTrade = (profile?.armCorpsTrade || profile?.trade || profile?.raw_profile_data?.armCorpsTrade || '').toLowerCase();
   const userStates = [
     profile?.stateOfDomicile,
+    profile?.raw_profile_data?.stateOfDomicile,
     ...(Array.isArray(profile?.preferred_states) ? profile.preferred_states : []),
     ...(Array.isArray(profile?.preferredStates) ? profile.preferredStates : []),
   ].map((s) => normalizeState(s)).filter(Boolean);
-  const INDIAN_STATES = Object.keys(STATE_CITY_HINTS).concat([
-    'uttarakhand', 'himachal pradesh', 'bihar', 'jharkhand', 'odisha', 'assam',
-    'chhattisgarh', 'goa', 'jammu', 'kashmir', 'ladakh', 'delhi', 'chandigarh',
-    'puducherry', 'sikkim', 'tripura', 'manipur', 'meghalaya', 'mizoram', 'nagaland', 'arunachal pradesh',
-  ]);
 
-  const supplement = allJobs
+  const supplement = stateFilteredJobs
     .filter(j => {
       if (seenIds.has(j.job_id || j.id || j.url)) return false;
-      if (userStates.length > 0) {
-        const locHay = `${j.title || ''} ${j.location || ''} ${j.state_ut || ''}`.toLowerCase();
-        const isAllIndia = /\ball india\b|\bcentral\b|\bpan india\b/.test(locHay);
-        const matchesUserState = userStates.some((st) => locHay.includes(st));
-        const mentionsOtherState = INDIAN_STATES.some((st) => !userStates.includes(st) && locHay.includes(st));
-        if (!isAllIndia && !matchesUserState && mentionsOtherState) return false;
-      }
+      if (/govt\.?\s+jobs\b/i.test(j.title || '')) return false;
       return true;
     })
     .map(job => {

@@ -92,7 +92,22 @@ async function loadAllExams() {
     if (fs.existsSync(localPath)) {
       const raw = JSON.parse(fs.readFileSync(localPath, 'utf-8'));
       if (raw.exams && raw.exams.length > 0) {
-        globalThis.__VEERNXT_EXAM_CACHE = raw.exams;
+        globalThis.__VEERNXT_EXAM_CACHE = raw.exams.map((row) => {
+          const inferredState = inferState(row.exam_name, row.conducting_body, row.state_ut);
+          let level = row.level || null;
+          if (inferredState) {
+            const isUT = /delhi|chandigarh|lakshadweep|puducherry|andaman|ladakh|jammu/i.test(inferredState);
+            level = isUT ? 'ut' : 'state';
+          } else if (!level) {
+            level = 'central';
+          }
+          return {
+            ...row,
+            state_ut: inferredState,
+            level,
+            domicile_required: Boolean(inferredState) || Boolean(row.domicile_required),
+          };
+        });
         console.log(`[recommend] Loaded ${globalThis.__VEERNXT_EXAM_CACHE.length} exams from local exam_master.json.`);
         return globalThis.__VEERNXT_EXAM_CACHE;
       }
@@ -184,8 +199,9 @@ async function fetchPreFilteredExams(profile) {
 
     // 3. Domicile pre-filter: State/UT exams are strictly for candidates from that state/UT.
     // Even if relocation is "Anywhere in India", other states' exams (e.g. UP state exams for Kerala) are dropped.
-    if (exam.state_ut) {
-      if (normalizeState(exam.state_ut) !== userState) return false;
+    const effectiveState = exam.state_ut || inferState(exam.exam_name, exam.conducting_body, null);
+    if (effectiveState) {
+      if (normalizeState(effectiveState) !== userState) return false;
     }
 
     // 4. Level preference pre-filter:
@@ -292,9 +308,14 @@ function diversify(scored, topN, capPerTrack, preferredTracks = []) {
   const hasPrefs = Array.isArray(preferredTracks) && preferredTracks.length > 0;
 
   // Pass 1: Round-robin across each selected career track so every preference
-  // gets fair representation (instead of one high-scoring track taking all slots)
+  // gets fair representation (instead of one high-scoring track taking all slots).
+  // When multiple preferences are selected (e.g. Agriculture + Metro + Private + Entrepreneurship),
+  // cap any single track in Pass 1 so one track (like METRO) never monopolizes all 10 slots.
   if (hasPrefs) {
     const chosen = new Set();
+    const pass1PerTrackCap = preferredTracks.length > 1
+      ? Math.max(3, Math.ceil(topN / preferredTracks.length))
+      : topN;
     const buckets = preferredTracks.map((pref) =>
       scored.filter((row) => matchesPreferredTrack(row.exam, [pref]))
     );
@@ -302,13 +323,19 @@ function diversify(scored, topN, capPerTrack, preferredTracks = []) {
     while (out.length < topN && added) {
       added = false;
       for (const bucket of buckets) {
-        const nextRow = bucket.find((r) => !chosen.has(r.exam.exam_id));
+        const nextRow = bucket.find((r) => {
+          if (chosen.has(r.exam.exam_id)) return false;
+          const canon = canonicalizeExamTrack(r.exam);
+          return (trackCounts[canon] || 0) < pass1PerTrackCap;
+        });
         if (nextRow) {
           out.push(nextRow);
           chosen.add(nextRow.exam.exam_id);
           const t = nextRow.exam.career_track;
+          const canon = canonicalizeExamTrack(nextRow.exam);
           const lvl = nextRow.exam.level || 'central';
           trackCounts[t] = (trackCounts[t] || 0) + 1;
+          if (canon !== t) trackCounts[canon] = (trackCounts[canon] || 0) + 1;
           levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
           added = true;
           if (out.length >= topN) break;

@@ -252,6 +252,13 @@ const Network = () => {
 
   useEffect(() => {
     loadNetworkData();
+    const onRefresh = () => loadNetworkData();
+    window.addEventListener('veernxt:messages-read', onRefresh);
+    window.addEventListener('focus', onRefresh);
+    return () => {
+      window.removeEventListener('veernxt:messages-read', onRefresh);
+      window.removeEventListener('focus', onRefresh);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
 

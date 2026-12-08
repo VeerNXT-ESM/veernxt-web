@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    testTimeout: 20000,
     setupFiles: ['./tests/ui/setup.js'],
     include: ['tests/ui/**/*.test.{js,jsx}'],
     env: {

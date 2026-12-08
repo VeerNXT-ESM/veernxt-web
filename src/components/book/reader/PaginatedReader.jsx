@@ -81,7 +81,17 @@ export default function PaginatedReader({
   const pages = useMemo(() => {
     if (!rawPages || rawPages.length === 0) return [];
 
-    const result = [...rawPages];
+    const result = [];
+    // Prepend interactive Book Index / Table of Contents at the front of Chapter 1
+    if (chapterIndex === 0 && chapters && chapters.length > 1) {
+      if (isSpread) {
+        result.push([{ isIndexLeaf: true, subType: 'cover' }]);
+        result.push([{ isIndexLeaf: true, subType: 'toc' }]);
+      } else {
+        result.push([{ isIndexLeaf: true, subType: 'toc' }]);
+      }
+    }
+    result.push(...rawPages);
 
     if (isSpread) {
       if (rawPages.length % 2 !== 0) {
@@ -114,7 +124,7 @@ export default function PaginatedReader({
     }
 
     return result;
-  }, [rawPages, isSpread, canNextChapter]);
+  }, [rawPages, isSpread, canNextChapter, chapterIndex, chapters]);
 
   // Identify where content ends and where the chapter conclusion / transition spreads start
   const conclusionPageIndex = useMemo(() => {
@@ -360,20 +370,91 @@ export default function PaginatedReader({
   const nextChapTitle = chapters?.[chapterIndex + 1]?.title || `Chapter ${nextChapNumber}`;
 
   const renderPage = (entries, n) => {
+    const isIndexLeaf = entries.length === 1 && entries[0].isIndexLeaf;
     const isEndLeaf = entries.length === 1 && entries[0].isEndLeaf;
     const isNextChapterLeaf = entries.length === 1 && entries[0].isNextChapterLeaf;
     const subType = entries[0]?.subType || 'next';
     const side = isSpread ? (n % 2 === 0 ? 'left' : 'right') : 'single';
 
-    const runHead = isEndLeaf || isNextChapterLeaf
-      ? 'CHAPTER CONCLUSION'
-      : side === 'left' || (side === 'single' && n % 2 === 0)
-        ? bookTitle
-        : chapterTitle;
+    const runHead = isIndexLeaf
+      ? 'BOOK INDEX · TABLE OF CONTENTS'
+      : isEndLeaf || isNextChapterLeaf
+        ? 'CHAPTER CONCLUSION'
+        : side === 'left' || (side === 'single' && n % 2 === 0)
+          ? bookTitle
+          : chapterTitle;
 
     return (
-      <Page key={n} number={n + 1} side={side} runHead={runHead} style={scaleVars}>
-        {isEndLeaf ? (
+      <Page key={n} number={isIndexLeaf ? (subType === 'cover' ? 'i' : 'ii') : n + 1} side={side} runHead={runHead} style={scaleVars}>
+        {isIndexLeaf ? (
+          subType === 'cover' ? (
+            <div className="pr-end-leaf" style={{ justifyContent: 'center', textAlign: 'center' }}>
+              <div className="pr-end-summary-pane">
+                <div className="pr-end-ornament">❦  ✦  ❦</div>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#0f766e' }}>
+                  VEERNXT STUDY GUIDE
+                </span>
+                <h3 className="pr-end-title" style={{ marginTop: '0.6rem' }}>{bookTitle}</h3>
+                <p className="pr-end-subtext" style={{ marginTop: '0.5rem' }}>
+                  {chapters?.length || chapterCount} Structured Chapters · Flip the page or select any chapter from the Index to begin.
+                </p>
+                <button
+                  type="button"
+                  className="pr-end-btn"
+                  style={{ marginTop: '1.25rem' }}
+                  onClick={() => goTo(isSpread ? 2 : 1)}
+                >
+                  <span>Start Reading Chapter 1</span>
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(120, 113, 108, 0.25)', paddingBottom: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <BookOpen size={17} color="#0f766e" />
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--reader-ink, #1c1917)' }}>Table of Contents</h3>
+                </div>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f766e' }}>{chapters?.length || 0} Chapters</span>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingRight: '0.25rem' }}>
+                {(chapters || []).map((c, idx) => (
+                  <button
+                    key={c.id || idx}
+                    type="button"
+                    onClick={() => {
+                      if (idx === 0) {
+                        goTo(isSpread ? 2 : 1);
+                      } else {
+                        onChapterSelect?.(idx);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
+                      textAlign: 'left',
+                      padding: '0.45rem 0.6rem',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(120, 113, 108, 0.16)',
+                      background: idx === chapterIndex ? 'rgba(15, 118, 110, 0.08)' : 'transparent',
+                      cursor: 'pointer',
+                      fontSize: '0.84rem',
+                      color: 'var(--reader-ink, #1c1917)',
+                    }}
+                  >
+                    <span style={{ minWidth: '1.5rem', fontWeight: 800, color: '#0f766e', fontSize: '0.78rem' }}>{idx + 1}.</span>
+                    <span style={{ flex: 1, fontWeight: 600 }}>
+                      {(c.title || `Chapter ${idx + 1}`).replace(/^\d+[\.\):\-]\s+/, '')}
+                    </span>
+                    <ChevronRight size={14} style={{ opacity: 0.5, flexShrink: 0 }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        ) : isEndLeaf ? (
           <div className="pr-end-leaf">
             {subType === 'summary' ? (
               <div className="pr-end-summary-pane">

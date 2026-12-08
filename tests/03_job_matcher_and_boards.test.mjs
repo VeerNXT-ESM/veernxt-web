@@ -23,14 +23,17 @@ test('scoreJobsForProfile: selecting AGRICULTURE does not treat NURSING/POLICE_C
     { id: '1', title: 'AIIMS NORCET Nursing Officer', careerTrack: 'NURSING', body: 'AIIMS' },
     { id: '2', title: 'Haryana Police SPO', careerTrack: 'POLICE_CAPF', body: 'Haryana Police' },
     { id: '3', title: 'Uttarakhand Forest & Agriculture Supervisor', careerTrack: 'AGRICULTURE', body: 'Uttarakhand Forest Dept' },
+    { id: '4', title: 'Uttarakhand Police Constable', careerTrack: 'POLICE_CAPF', body: 'Uttarakhand Police' },
   ];
   const scored = scoreJobsForProfile(jobs, profile);
   const agri = scored.find((j) => j.id === '3');
   const nurse = scored.find((j) => j.id === '1');
-  const police = scored.find((j) => j.id === '2');
+  const haryanaPolice = scored.find((j) => j.id === '2');
+  const ukPolice = scored.find((j) => j.id === '4');
 
+  assert.equal(haryanaPolice, undefined, 'Other-state Haryana Police job must be excluded for Uttarakhand domicile');
   assert.ok(agri._matchScore > nurse._matchScore, 'Agriculture job must outrank unrelated Nursing job');
-  assert.ok(agri._matchScore > police._matchScore, 'Agriculture job must outrank unrelated Police job');
+  assert.ok(agri._matchScore > ukPolice._matchScore, 'Agriculture job must outrank unrelated Police job');
   assert.ok(!nurse._matchReasons.includes('Matches your career preference'), 'Nursing must not claim career preference match');
 });
 

@@ -14,6 +14,7 @@ const Header = () => {
   // Phone-width navigation drawer (the horizontal nav links are hidden < 768px)
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [pointsInfoOpen, setPointsInfoOpen] = useState(false);
+  const [unreadMsgCount, setUnreadMsgCount] = useState(0);
   const { isEmployer, fullName, avatarUrl, profilingCompleted, pointsBalance } = useAccountSummary();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -27,6 +28,66 @@ const Header = () => {
     navigate('/');
   };
 
+  // Track live unread incoming messages for the Messages notification badge
+  useEffect(() => {
+    let active = true;
+    let channel = null;
+
+    const refreshUnread = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const uid = session?.user?.id;
+        if (!uid) {
+          if (active) setUnreadMsgCount(0);
+          return;
+        }
+        const { data: rows } = await supabase
+          .from('chat_messages')
+          .select('sender_id, created_at')
+          .eq('receiver_id', uid)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (!active || !Array.isArray(rows)) return;
+        let unread = 0;
+        for (const m of rows) {
+          if (!m.sender_id) continue;
+          const lastRead = localStorage.getItem(`veernxt_msg_read_${uid}_${m.sender_id}`) || '';
+          if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
+            unread += 1;
+          }
+        }
+        setUnreadMsgCount(unread);
+
+        if (!channel && typeof supabase.channel === 'function') {
+          channel = supabase
+            .channel(`header-unread-${uid}`)
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `receiver_id=eq.${uid}` },
+              () => { refreshUnread(); }
+            )
+            .subscribe();
+        }
+      } catch {
+        // ignore network/auth hiccups
+      }
+    };
+
+    refreshUnread();
+    const onRead = () => refreshUnread();
+    const onFocus = () => refreshUnread();
+    window.addEventListener('veernxt:messages-read', onRead);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('veernxt:messages-read', onRead);
+      window.removeEventListener('focus', onFocus);
+      if (channel && typeof supabase.removeChannel === 'function') {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [pathname]);
+
   // One list drives both the desktop nav row and the phone drawer.
   const navItems = [
     { to: '/dashboard', label: 'Home', title: 'Home', icon: Home },
@@ -34,7 +95,7 @@ const Header = () => {
     !isEmployer && { to: '/learning-center', label: 'Learning', title: 'Learning', icon: Target },
     !isEmployer && { to: '/jobs', label: 'Jobs', title: 'Jobs', icon: Briefcase, badge: '#ef4444' },
     isEmployer && { to: '/find-candidates', label: 'Find', title: 'Find Candidates', icon: Search },
-    { to: '/messaging', label: 'Messages', title: 'Messages', icon: MessageSquare, badge: '#fbbf24' },
+    { to: '/messaging', label: 'Messages', title: 'Messages', icon: MessageSquare, unreadCount: unreadMsgCount },
     !isEmployer && { to: '/financial-guidance', label: 'Finance', title: 'Finance', icon: Landmark },
     !isEmployer && { to: '/legal-aid', label: 'Legal Aid', title: 'Legal Aid Cell', icon: Scale },
     !isEmployer && { to: '/private-sector', label: 'Private Sector', title: 'Private Sector', icon: UserCheck, prefix: true },
@@ -89,7 +150,30 @@ const Header = () => {
               return (
                 <Link key={item.to} to={item.to} className={`nav-link-item ${isActive(item) ? 'active' : ''}`} title={item.title}>
                   <Icon size={16} />
-                  {item.badge && <span className="dot-badge" style={{ backgroundColor: item.badge }}></span>}
+                  {item.unreadCount > 0 ? (
+                    <span
+                      aria-label={`${item.unreadCount} unread messages`}
+                      style={{
+                        position: 'absolute',
+                        top: '2px',
+                        right: '4px',
+                        minWidth: '16px',
+                        height: '16px',
+                        padding: '0 4px',
+                        borderRadius: '999px',
+                        backgroundColor: '#ef4444',
+                        color: '#fff',
+                        fontSize: '0.62rem',
+                        fontWeight: 800,
+                        lineHeight: '16px',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {item.unreadCount > 99 ? '99+' : item.unreadCount}
+                    </span>
+                  ) : item.badge ? (
+                    <span className="dot-badge" style={{ backgroundColor: item.badge }}></span>
+                  ) : null}
                   <span className="nav-link-label">{item.label}</span>
                 </Link>
               );

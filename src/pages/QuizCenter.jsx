@@ -21,6 +21,7 @@ import {
 import { getEffectiveTier, canTakeQuiz, isTesterModeActive } from '../lib/subscriptionAccess';
 import { resolveCanonicalSubjectLabel, getFamilyHex } from '../lib/thumbnailTaxonomy';
 import { MIN_PLAYABLE_QUESTIONS } from '../lib/quizQuality';
+import { isJobStateCompatible } from '../lib/jobMatcher';
 
 const TABS = [
   { id: 'all', label: 'All Tests' },
@@ -57,7 +58,7 @@ export default function QuizCenter() {
         if (session?.user) {
           const { data: profileRow } = await supabase
             .from('user_profiles')
-            .select('subscription_tier, subscription_expires_at, free_quiz_used, recommendations')
+            .select('subscription_tier, subscription_expires_at, free_quiz_used, recommendations, preferred_states, raw_profile_data')
             .eq('id', session.user.id)
             .maybeSingle();
           if (profileRow) {
@@ -111,14 +112,10 @@ export default function QuizCenter() {
                 ]);
                 if (combined.size > 0) {
                   setMappedQuizIds(combined);
-                } else if (!activeExamId) {
-                  setShowAll(true);
                 }
               } catch (e) {
                 console.warn('lc_exam_quiz_map query fallback:', e);
               }
-            } else if (!activeExamId) {
-              setShowAll(true);
             }
           } else if (!activeExamId) {
             setShowAll(true);
@@ -174,14 +171,33 @@ export default function QuizCenter() {
   const freeQuizUsed = isTesterModeActive() ? false : !!profile?.free_quiz_used;
   const quizAccess = canTakeQuiz(tier, freeQuizUsed);
 
+  // Recommended exam names for fallback matching when lc_exam_quiz_map is sparse
+  const recommendedExamNames = useMemo(() => {
+    const recs = profile?.recommendations || [];
+    return recs
+      .map((r) => (r.exam_name || r.name || '').toLowerCase().trim())
+      .filter((n) => n.length > 3);
+  }, [profile]);
+
   // Group by subject taxonomy
   const groups = useMemo(() => {
     const map = new Map();
     for (const quiz of quizzes) {
       const canonical = resolveCanonicalSubjectLabel(quiz.subject);
       if (!showAll) {
-        if (mappedQuizIds) {
-          if (!mappedQuizIds.has(quiz.id)) continue;
+        // Never show another state's mock tests (e.g. West Bengal Police for a Uttarakhand user)
+        if (profile && !isJobStateCompatible({ title: quiz.title, body: quiz.exam_name }, profile)) {
+          continue;
+        }
+        if (mappedQuizIds && mappedQuizIds.size > 0) {
+          const titleLow = `${quiz.title || ''} ${quiz.exam_name || ''}`.toLowerCase();
+          const nameMatched = recommendedExamNames.some((n) => titleLow.includes(n));
+          if (!mappedQuizIds.has(quiz.id) && !nameMatched) continue;
+        } else if (recommendedExamNames.length > 0) {
+          const titleLow = `${quiz.title || ''} ${quiz.exam_name || ''}`.toLowerCase();
+          const nameMatched = recommendedExamNames.some((n) => titleLow.includes(n));
+          const subjectMatched = allowedSubjectKeys && canonical && allowedSubjectKeys.has(canonical.key);
+          if (!nameMatched && !subjectMatched) continue;
         } else if (allowedSubjectKeys && canonical && !allowedSubjectKeys.has(canonical.key)) {
           continue;
         }
@@ -198,7 +214,7 @@ export default function QuizCenter() {
       map.get(key).quizzes.push(quiz);
     }
     return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
-  }, [quizzes, allowedSubjectKeys, mappedQuizIds, showAll]);
+  }, [quizzes, allowedSubjectKeys, mappedQuizIds, recommendedExamNames, profile, showAll]);
 
   const activeGroup = groups.find((g) => g.key === activeSubjectKey) || null;
 

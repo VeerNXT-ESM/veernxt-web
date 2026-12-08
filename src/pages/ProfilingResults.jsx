@@ -91,12 +91,73 @@ const ExamPrepSection = ({ exam }) => {
     const fetchPrepData = async () => {
       setLoading(true);
       try {
-        let resData = await supabase
-          .from('resources')
-          .select('id, resource_id, title, category')
-          .eq('exam_name', exam.exam_name)
-          .limit(8);
-        let filteredRes = (resData.data || []).filter((r) => !isIntroDoc(r));
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const rawIds = [exam.lc_exam_id, exam.exam_id].filter(Boolean);
+        let targetExamIds = rawIds.filter((id) => UUID_RE.test(id));
+        const legacyIds = rawIds.filter((id) => !UUID_RE.test(id));
+        if (legacyIds.length > 0) {
+          try {
+            const { data: legRows } = await supabase
+              .from('lc_exam_legacy_map')
+              .select('lc_exam_id')
+              .in('legacy_exam_id', legacyIds);
+            if (legRows) {
+              targetExamIds = [...new Set([...targetExamIds, ...legRows.map((l) => l.lc_exam_id).filter(Boolean)])];
+            }
+          } catch { /* ignore */ }
+        }
+        // Also try resolving lc_exams.id by exam_name when no UUID was resolved yet
+        if (targetExamIds.length === 0 && exam.exam_name) {
+          try {
+            const { data: exMatch } = await supabase
+              .from('lc_exams')
+              .select('id')
+              .ilike('name', exam.exam_name)
+              .limit(1);
+            if (exMatch && exMatch[0]?.id) {
+              targetExamIds = [exMatch[0].id];
+            }
+          } catch { /* ignore */ }
+        }
+
+        const isNonExistentCentralGS = (r) => /\bcentral\s*(gs|general\s*studies)\b/i.test(r?.title || '');
+        const dedupResources = (rows) => {
+          const seen = new Set();
+          return (rows || []).filter((r) => {
+            if (!r || isIntroDoc(r) || isNonExistentCentralGS(r)) return false;
+            const key = r.resource_id || r.id || (r.title || '').toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        };
+
+        let filteredRes = [];
+        // 1. Primary: fetch ALL study guides linked via lc_exam_resource_map (GS/GK, State GS, Math, Reasoning, English, etc.)
+        if (targetExamIds.length > 0) {
+          const { data: mapRows } = await supabase
+            .from('lc_exam_resource_map')
+            .select('resource_id')
+            .in('exam_id', targetExamIds);
+          const mappedIds = [...new Set((mapRows || []).map((m) => m.resource_id).filter(Boolean))];
+          if (mappedIds.length > 0) {
+            const { data: mappedRes } = await supabase
+              .from('resources')
+              .select('id, resource_id, title, category, chapter_count')
+              .in('resource_id', mappedIds);
+            filteredRes = dedupResources(mappedRes);
+          }
+        }
+
+        // 2. Supplement / fallback from resources.exam_name
+        if (filteredRes.length < 3) {
+          const resData = await supabase
+            .from('resources')
+            .select('id, resource_id, title, category')
+            .eq('exam_name', exam.exam_name)
+            .limit(8);
+          filteredRes = dedupResources([...filteredRes, ...(resData.data || [])]);
+        }
 
         if (filteredRes.length === 0) {
           const escaped = exam.exam_name.replace(/[%_]/g, (c) => `\\${c}`);
@@ -105,12 +166,10 @@ const ExamPrepSection = ({ exam }) => {
             .select('id, resource_id, title, category')
             .ilike('exam_name', `%${escaped}%`)
             .limit(8);
-          filteredRes = (resFallback.data || []).filter((r) => !isIntroDoc(r));
+          filteredRes = dedupResources(resFallback.data || []);
         }
 
         let quizRows = [];
-        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        const targetExamIds = [exam.lc_exam_id, exam.exam_id].filter((id) => id && UUID_RE.test(id));
         if (targetExamIds.length > 0) {
           const [{ data: mapRows }, { data: linked }] = await Promise.all([
             supabase.from('lc_exam_quiz_map').select('quiz_id').in('exam_id', targetExamIds),
@@ -175,7 +234,7 @@ const ExamPrepSection = ({ exam }) => {
         }
 
         if (mounted) {
-          setResources(filteredRes.slice(0, 3));
+          setResources(filteredRes.slice(0, 6));
           setQuizzes(quizRows.slice(0, 3));
         }
       } catch (err) {
@@ -611,7 +670,7 @@ const ProfilingResults = () => {
           <div className="pr-hero-actions">
             <button
               type="button"
-              className="pr-btn-gold"
+              className={activeTab === 'jobs' ? 'pr-btn-gold' : 'pr-btn-glass'}
               onClick={() => {
                 setActiveTab('jobs');
                 document.getElementById('pr-workspace')?.scrollIntoView({ behavior: 'smooth' });
@@ -621,7 +680,7 @@ const ProfilingResults = () => {
             </button>
             <button
               type="button"
-              className="pr-btn-glass"
+              className={activeTab === 'exams' ? 'pr-btn-gold' : 'pr-btn-glass'}
               onClick={() => {
                 setActiveTab('exams');
                 document.getElementById('pr-workspace')?.scrollIntoView({ behavior: 'smooth' });

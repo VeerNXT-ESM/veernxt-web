@@ -179,10 +179,12 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
         // already a contact.
         setConversations(resolvedRecipients);
 
+        // Only auto-open a chat thread when an explicit recipient was requested
+        // (e.g., clicking "Message" on a specific connection). Otherwise show the inbox list
+        // so unread messages stay visible and aren't immediately marked read.
         if (initialRecipient) {
           setSelectedRecipient(initialRecipient);
-        } else if (resolvedRecipients.length > 0) {
-          setSelectedRecipient(resolvedRecipients[0]);
+          setMobileView('thread');
         }
       } catch (err) {
         console.error("Error initializing conversations list:", err);
@@ -295,6 +297,7 @@ const MessagingWorkspace = ({ initialRecipient = null, showInvites = false }) =>
           setConversations(prev => prev.map(c =>
             c.id === selectedRecipient.id ? { ...c, unreadCount: 0, hasUnread: false } : c
           ));
+          window.dispatchEvent(new Event('veernxt:messages-read'));
         } catch { /* ignore */ }
       } catch (err) {
         console.warn('Fallback to local memory dialogue feed:', err.message);
