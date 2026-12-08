@@ -783,11 +783,12 @@ export default function StudyMaterialsPage() {
     return () => window.removeEventListener('resize', checkScroll);
   }, [booksWithCombinations]);
 
+  const examStateName = selectedExam?.region?.name || selectedExam?.name || examNameParam || categoryParam || '';
+
   const renderBookCard = (book) => {
     const { combo } = book;
     const subject = resolveSubjectForTitle(book.displayTitle, isGuide ? 'Guide' : 'Precis');
     const bg = getFamilyHex(subject.family);
-    const examStateName = selectedExam?.region?.name || selectedExam?.name || examNameParam || categoryParam || '';
     const customCover =
       book.customCover ||
       getBookCoverUrl(book.slug, examStateName) ||
