@@ -1082,15 +1082,30 @@ export default function CategoryExplorerPortal({
       if (rail) rail.scrollTo({ top: 0, behavior: 'instant' });
     } else {
       let cancelled = false;
-      supabase
-        .from('lc_exams')
-        .select('id, name, category, conducting_body_id, conducting_body:lc_conducting_bodies(id,name), region:lc_regions(id,name,level)')
-        .eq('id', urlExamParam)
-        .maybeSingle()
-        .then(({ data, error }) => {
+      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      (async () => {
+        try {
+          let targetId = urlExamParam;
+          if (!UUID_RE.test(targetId)) {
+            const { data: leg } = await supabase
+              .from('lc_exam_legacy_map')
+              .select('lc_exam_id')
+              .eq('legacy_exam_id', targetId)
+              .limit(1)
+              .maybeSingle();
+            if (!leg?.lc_exam_id) return;
+            targetId = leg.lc_exam_id;
+          }
+          const { data, error } = await supabase
+            .from('lc_exams')
+            .select('id, name, category, conducting_body_id, conducting_body:lc_conducting_bodies(id,name), region:lc_regions(id,name,level)')
+            .eq('id', targetId)
+            .maybeSingle();
           if (!cancelled && data && !error) setSelectedExam(data);
-        })
-        .catch((err) => console.warn('Could not fetch exam for URL param:', err));
+        } catch (err) {
+          console.warn('Could not fetch exam for URL param:', err);
+        }
+      })();
       return () => { cancelled = true; };
     }
   }, [urlExamParam, allCategoryExams, levelExams, allCatalog, localDbExams, urlViewParam, onSetSidebarCollapsed]);
