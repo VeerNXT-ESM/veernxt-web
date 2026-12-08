@@ -692,9 +692,10 @@ const Dashboard = () => {
             })()}
           </div>
 
-          {/* Top-Right Bento Slot: Your Next Step (or Tactical Quote if no exam) */}
+          {/* Top-Right Bento Slot: Your Next Step + Quick CV Card */}
+          <div className="dash-bento-right-stack">
           {!isEmployer && topExam ? (
-            <div className="next-step-card dash-bento-next">
+            <div className="next-step-card">
               <div className="next-step-top">
                 <div className="next-step-thumb-icon">
                   <ExamThumbnail
@@ -751,18 +752,32 @@ const Dashboard = () => {
               )}
 
               {topExam.exam_id && (
-                <Link to={`/learning-center?exam=${topExam.exam_id}`} state={{ from: '/dashboard' }} className="btn-primary ios-pill next-step-cta" style={{ width: '100%', justifyContent: 'center', marginTop: 'auto' }}>
+                <Link to={`/learning-center?exam=${topExam.exam_id}`} state={{ from: '/dashboard' }} className="btn-primary ios-pill next-step-cta" style={{ width: '100%', justifyContent: 'center' }}>
                   Continue Preparation <ArrowRight size={15} />
                 </Link>
               )}
             </div>
-          ) : (
-            <Card padding="sm" className="rail-card rail-quote">
-              <Quote size={20} />
-              <p className="rail-quote-text">Same discipline.<br />New horizons.</p>
-              <p className="rail-quote-sub">Opportunities don't end with service. They evolve.</p>
+          ) : null}
+
+          {!isEmployer && (
+            <Card padding="sm" className="rail-card" style={{ borderRadius: '18px', border: '1px solid rgba(15, 23, 42, 0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="rail-card-header" style={{ marginBottom: '0.25rem' }}>
+                    <FileText size={15} color="var(--ios-olive)" />
+                    <span className="rail-card-title" style={{ color: 'var(--ios-olive)' }}>INDUSTRY-READY CV</span>
+                  </div>
+                  <p className="card-desc" style={{ margin: 0, fontSize: '0.8rem' }}>
+                    Your military-to-corporate ATS resume is ready to preview &amp; download.
+                  </p>
+                </div>
+                <Link to="/cv" className="btn-primary ios-pill" style={{ textDecoration: 'none', display: 'inline-flex', whiteSpace: 'nowrap', fontSize: '0.78rem', padding: '0.55rem 1rem' }}>
+                  Open CV <ArrowRight size={14} />
+                </Link>
+              </div>
             </Card>
           )}
+          </div>
         </div>
 
         {/* ─── QUICK ACTION LAUNCH DOCK ─── */}
@@ -1008,9 +1023,15 @@ const Dashboard = () => {
           margin-bottom: 1.25rem;
           align-items: stretch;
         }
-        .dash-bento-next {
-          height: 100%;
-          box-sizing: border-box;
+        .dash-bento-right-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+          justify-content: space-between;
+        }
+        .dash-bento-right-stack .next-step-card {
+          flex: 1;
+          justify-content: space-between;
         }
         .next-step-thumb-icon {
           flex-shrink: 0;
@@ -1202,8 +1223,8 @@ const Dashboard = () => {
         .welcome-identity {
           display: flex;
           flex-direction: column;
-          gap: 0.35rem;
-          min-width: min(220px, calc(100% - 90px));
+          gap: 0.3rem;
+          min-width: 140px;
           margin-right: auto;
           flex: 1;
         }
