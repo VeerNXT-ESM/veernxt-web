@@ -158,6 +158,27 @@ const UrgencyBadge = ({ urgency }) => {
   return <span style={{ fontSize: 12, fontWeight: 600, color: m.color }}>{m.icon} {urgency || 'Standard'}</span>;
 };
 
+const TabBtn = ({ active, onClick, icon: Icon, label, sub, T }) => (
+  <button
+    onClick={onClick}
+    style={{
+      flex: 1, padding: '10px 8px', border: 'none', cursor: 'pointer',
+      borderRadius: 8, fontWeight: active ? 700 : 600,
+      fontSize: 12, display: 'flex', alignItems: 'center', gap: 7,
+      background: active ? T.accentSoft : 'transparent',
+      color: active ? T.accent : T.muted,
+      outline: active ? `1.5px solid ${T.accent}40` : 'none',
+      transition: 'all 0.15s',
+    }}
+  >
+    <Icon size={14} />
+    <span style={{ textAlign: 'left' }}>
+      <div style={{ lineHeight: 1.2 }}>{label}</div>
+      {sub && <div style={{ fontSize: 10, fontWeight: 400, opacity: 0.7 }}>{sub}</div>}
+    </span>
+  </button>
+);
+
 /* ════════════════════════════════════════════════════════════ */
 /*  Main component                                             */
 /* ════════════════════════════════════════════════════════════ */
@@ -300,31 +321,6 @@ const AdminLegalAid = () => {
       fontFamily: 'inherit', lineHeight: 1.65, outline: 'none',
       boxSizing: 'border-box',
     },
-  };
-
-  /* ─── Tab button helper ─── */
-  const TabBtn = ({ id, icon: Icon, label, sub }) => {
-    const active = emailTab === id;
-    return (
-      <button
-        onClick={() => { setEmailTab(id); setSendResult(null); }}
-        style={{
-          flex: 1, padding: '10px 8px', border: 'none', cursor: 'pointer',
-          borderRadius: 8, fontWeight: active ? 700 : 600,
-          fontSize: 12, display: 'flex', alignItems: 'center', gap: 7,
-          background: active ? T.accentSoft : 'transparent',
-          color: active ? T.accent : T.muted,
-          outline: active ? `1.5px solid ${T.accent}40` : 'none',
-          transition: 'all 0.15s',
-        }}
-      >
-        <Icon size={14} />
-        <span style={{ textAlign: 'left' }}>
-          <div style={{ lineHeight: 1.2 }}>{label}</div>
-          {sub && <div style={{ fontSize: 10, fontWeight: 400, opacity: 0.7 }}>{sub}</div>}
-        </span>
-      </button>
-    );
   };
 
   /* ════════════ RENDER ════════════ */
@@ -537,8 +533,8 @@ const AdminLegalAid = () => {
                 <div style={{ padding: '10px 12px', background: T.surfaceAlt, borderBottom: `1px solid ${T.border}` }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: T.muted, marginBottom: 8 }}>Compose Email</div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <TabBtn id="veteran"  icon={Mail}      label="Reply to Veteran"  sub="Acknowledgement & next steps" />
-                    <TabBtn id="advocate" icon={UserCheck} label="Forward to Advocate" sub="Case brief for legal counsel"  />
+                    <TabBtn active={emailTab === 'veteran'} onClick={() => { setEmailTab('veteran'); setSendResult(null); }} icon={Mail} label="Reply to Veteran" sub="Acknowledgement & next steps" T={T} />
+                    <TabBtn active={emailTab === 'advocate'} onClick={() => { setEmailTab('advocate'); setSendResult(null); }} icon={UserCheck} label="Forward to Advocate" sub="Case brief for legal counsel" T={T} />
                   </div>
                 </div>
 

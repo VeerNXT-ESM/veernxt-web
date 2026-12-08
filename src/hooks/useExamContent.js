@@ -218,7 +218,11 @@ function careerTrackKeyword(examName, careerTrack) {
   return examName.split(' ')[0];
 }
 
-async function fetchQuizzesForExam(examName, careerTrack, examId, category = 'Mock Test') {
+async function fetchQuizzesForExam(examName, careerTrack, legacyOrLcExamId, category = 'Mock Test') {
+  // lc_exam_id / lc_exam_quiz_map.exam_id are uuid columns; a legacy "C-xxxx" exam id would make
+  // Postgres reject the query (HTTP 400, 22P02). Resolve to the real lc_exams uuid first.
+  const examId = await resolveLcExamUuid(legacyOrLcExamId);
+
   // 1. Exact link: quizzes.lc_exam_id (set when the mock test was ingested from the exam's own Drive folder).
   //    Quizzes with too few playable questions are held back until the content team fixes them.
   if (examId) {
