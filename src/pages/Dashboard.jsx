@@ -696,14 +696,13 @@ const Dashboard = () => {
           {!isEmployer && topExam ? (
             <div className="next-step-card dash-bento-next">
               <div className="next-step-top">
-                <div className="next-step-thumb-sm">
+                <div className="next-step-thumb-icon">
                   <ExamThumbnail
                     label={topExam.exam_name}
                     conductingBodyName={examThumbnails[topExam.exam_id]?.conductingBody}
                     thumbnailSubject={examThumbnails[topExam.exam_id]?.thumbnailSubject}
-                    categoryName={examThumbnails[topExam.exam_id]?.category}
-                    level={examThumbnails[topExam.exam_id]?.level}
-                    size="lg"
+                    categoryName={examThumbnails[topExam.exam_id]?.category || topExam.category || topExam.career_track}
+                    size="sm"
                   />
                 </div>
                 <div className="next-step-info">
@@ -918,19 +917,17 @@ const Dashboard = () => {
                         {idx === 0 && <span className="rec-top-tag">Top Fit</span>}
                         {rec.category && <span className="rec-cat-tag">{rec.category}</span>}
                       </div>
-                      <div className="rec-meta" style={{ marginTop: '0.25rem' }}>
-                        <span><Briefcase size={14} /> {rec.career_track}</span>
-                        {rec.state_ut && <span><MapPin size={14} /> {rec.state_ut}</span>}
+                      <div className="rec-meta" style={{ marginTop: '0.2rem' }}>
+                        <span><Briefcase size={12} /> {rec.career_track}</span>
+                        {rec.conducting_body && <span>{rec.conducting_body}</span>}
+                        {rec.state_ut && <span><MapPin size={12} /> {rec.state_ut}</span>}
                         {rec.vacancy_count ? <span><strong>{rec.vacancy_count}</strong> Vacancies</span> : null}
                       </div>
                     </div>
-                    <div className="rec-score-section">
-                      <div className="score-bar-bg">
-                        <div className="score-bar-fill" style={{ width: `${Math.min(rec.score, 100)}%` }}></div>
-                      </div>
-                      <span className="score-text">{Math.min(Math.round(rec.score), 100)}% Match</span>
+                    <div className="rec-score-pill-wrap">
+                      <span className="rec-score-pill">{Math.min(Math.round(rec.score), 100)}% Match</span>
+                      <ArrowRight size={15} color="var(--ios-olive)" />
                     </div>
-                    <ArrowRight size={16} color="var(--ios-olive)" />
                   </Link>
                 ))}
               </div>
@@ -1015,9 +1012,14 @@ const Dashboard = () => {
           height: 100%;
           box-sizing: border-box;
         }
-        .next-step-thumb-sm {
-          width: 76px;
+        .next-step-thumb-icon {
           flex-shrink: 0;
+        }
+        .next-step-thumb-icon .lc-thumb-sm {
+          width: 48px;
+          height: 48px;
+          border-radius: 12px;
+          font-size: 0.8rem;
         }
         .welcome-eyebrow {
           font-size: 0.65rem;
@@ -1734,27 +1736,50 @@ const Dashboard = () => {
           box-shadow: var(--shadow-1);
         }
         .recommendations-list {
-          display: flex;
-          flex-direction: column;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 0.75rem;
         }
         .recommendation-item {
           display: flex;
           align-items: center;
-          gap: 1.15rem;
-          padding: 1rem 1.2rem;
+          gap: 0.85rem;
+          padding: 0.85rem 1rem;
           background: var(--ios-card, #ffffff);
           border: 1px solid rgba(15, 23, 42, 0.08);
-          border-radius: 16px;
+          border-radius: 14px;
           box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-          transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+          transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
           text-decoration: none;
           color: inherit;
+          min-width: 0;
         }
         .recommendation-item:hover {
           transform: translateY(-2px);
           box-shadow: 0 10px 24px -8px rgba(75, 107, 50, 0.18);
           border-color: var(--ios-olive);
+        }
+        .rec-score-pill-wrap {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          flex-shrink: 0;
+          margin-left: auto;
+        }
+        .rec-score-pill {
+          font-size: 0.72rem;
+          font-weight: 800;
+          color: var(--ios-olive);
+          background: rgba(75, 107, 50, 0.1);
+          border: 1px solid rgba(75, 107, 50, 0.22);
+          padding: 0.25rem 0.55rem;
+          border-radius: 999px;
+          white-space: nowrap;
+        }
+        @media (max-width: 900px) {
+          .recommendations-list {
+            grid-template-columns: 1fr;
+          }
         }
         .rec-rank {
           width: 32px;
