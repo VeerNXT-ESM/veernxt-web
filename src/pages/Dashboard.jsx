@@ -1006,45 +1006,38 @@ const Dashboard = () => {
       <style dangerouslySetInnerHTML={{ __html: `
         .dashboard-wrapper {
           width: 100%;
-          max-width: 1800px;
+          max-width: 1600px;
           margin: 0 auto;
-          padding: 2.5rem clamp(1.25rem, 3vw, 2.5rem);
+          padding: 2rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
           box-sizing: border-box;
         }
         .welcome-hero {
-          margin-bottom: 2.5rem;
-          background-image: linear-gradient(rgba(10,30,10,0.72), rgba(10,30,10,0.72)), var(--dash-welcome-img, url("/veernxt_assets/banners/B14_next_chapter.png"));
+          margin-bottom: 1.75rem;
+          background-image: linear-gradient(125deg, rgba(7, 20, 12, 0.93) 0%, rgba(13, 35, 21, 0.86) 58%, rgba(46, 74, 31, 0.72) 100%), var(--dash-welcome-img, url("/veernxt_assets/banners/B14_next_chapter.png"));
           background-size: cover;
           background-position: center;
-          padding: 2rem;
-          border-radius: var(--radius-lg, 16px);
+          padding: 1.75rem 2rem;
+          border-radius: 22px;
+          border: 1px solid rgba(201, 168, 76, 0.28);
           position: relative;
           overflow: hidden;
-          box-shadow: var(--shadow-3);
+          box-shadow: 0 18px 42px -12px rgba(7, 20, 12, 0.35);
           display: flex;
           flex-direction: column;
-          gap: 1.25rem;
-        }
-        .welcome-profile-row {
-          position: relative;
-          z-index: 2;
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 1.25rem;
+          gap: 1.35rem;
         }
         .welcome-avatar {
-          width: 72px;
-          height: 72px;
+          width: 68px;
+          height: 68px;
           flex-shrink: 0;
           border-radius: 50%;
-          background: rgba(255,255,255,0.15);
+          background: rgba(255,255,255,0.12);
           display: flex;
           align-items: center;
           justify-content: center;
-          border: 3px solid rgba(255,255,255,0.35);
+          border: 2.5px solid rgba(201, 168, 76, 0.7);
           overflow: hidden;
-          box-shadow: var(--shadow-2);
+          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
         }
         .welcome-identity {
           display: flex;
@@ -1118,30 +1111,35 @@ const Dashboard = () => {
         .welcome-stat-row {
           position: relative;
           z-index: 2;
-          display: flex;
-          flex-wrap: wrap;
-          gap: 1.75rem;
-          padding-top: 1.25rem;
-          border-top: 1px solid rgba(255,255,255,0.18);
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+          gap: 0.85rem;
+          padding-top: 1.15rem;
+          border-top: 1px solid rgba(255,255,255,0.14);
         }
         .welcome-stat {
           display: flex;
           flex-direction: column;
-          gap: 0.15rem;
+          gap: 0.2rem;
+          padding: 0.75rem 1rem;
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(8px);
         }
         .welcome-stat-value {
-          font-size: 1.9rem;
-          font-weight: 800;
-          color: #fff;
-          line-height: 1;
+          font-size: 1.65rem;
+          font-weight: 850;
+          color: #9fd372;
+          line-height: 1.05;
           letter-spacing: -0.03em;
         }
         .welcome-stat-label {
-          font-size: 0.75rem;
-          font-weight: 600;
-          color: rgba(255,255,255,0.7);
+          font-size: 0.7rem;
+          font-weight: 700;
+          color: rgba(255,255,255,0.78);
           text-transform: uppercase;
-          letter-spacing: 0.04em;
+          letter-spacing: 0.06em;
         }
         .card-illustration {
           position: absolute;
@@ -1211,18 +1209,27 @@ const Dashboard = () => {
         .rail-card-link:hover {
           text-decoration: underline;
         }
+        .rail-quote {
+          background: linear-gradient(135deg, #09180f 0%, #153320 100%) !important;
+          border: 1px solid rgba(201, 168, 76, 0.32) !important;
+          color: #ffffff;
+        }
+        .rail-quote svg {
+          color: #C9A84C !important;
+        }
         .rail-quote-text {
-          font-size: 1.1rem;
-          font-weight: 700;
-          color: var(--ios-text);
+          font-size: 1.15rem;
+          font-weight: 800;
+          color: #ffffff;
           margin: 0.6rem 0 0.4rem;
-          line-height: 1.3;
+          line-height: 1.28;
+          letter-spacing: -0.01em;
         }
         .rail-quote-sub {
           font-size: 0.78rem;
-          color: var(--c-ink-4, #64748b);
+          color: rgba(255, 255, 255, 0.76);
           margin: 0;
-          line-height: 1.4;
+          line-height: 1.45;
         }
         .rail-bars {
           display: flex;
@@ -1348,8 +1355,9 @@ const Dashboard = () => {
           min-width: 0;
         }
         .section-header-plain h2 {
-          font-size: 1.15rem;
-          font-weight: 700;
+          font-size: 1.25rem;
+          font-weight: 800;
+          letter-spacing: -0.02em;
           color: var(--ios-text);
           margin: 0 0 0.2rem;
         }
@@ -1361,10 +1369,11 @@ const Dashboard = () => {
 
         .next-step-card {
           background: var(--ios-card);
-          border: 1px solid rgba(0,0,0,0.06);
-          border-radius: var(--radius-lg, 16px);
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          border-top: 3px solid var(--ios-olive);
+          border-radius: 18px;
           padding: 1.5rem;
-          box-shadow: var(--shadow-2);
+          box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.08);
           display: flex;
           flex-direction: column;
           gap: 1.15rem;
@@ -1464,15 +1473,20 @@ const Dashboard = () => {
           align-items: center;
           gap: 0.35rem;
           flex-shrink: 0;
-          min-height: 32px;
+          padding: 0.35rem 0.85rem;
+          border-radius: 999px;
+          background: rgba(75, 107, 50, 0.08);
+          border: 1px solid rgba(75, 107, 50, 0.18);
           color: var(--ios-olive);
-          font-size: 0.85rem;
+          font-size: 0.78rem;
           font-weight: 700;
           text-decoration: none;
           white-space: nowrap;
+          transition: background 0.15s ease, transform 0.15s ease;
         }
         .section-view-all:hover {
-          text-decoration: underline;
+          background: rgba(75, 107, 50, 0.15);
+          transform: translateX(1px);
         }
         .section-view-all:focus-visible,
         .category-card:focus-visible {
@@ -1482,30 +1496,34 @@ const Dashboard = () => {
 
         .category-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
           gap: 1rem;
         }
         .category-card {
-          background: var(--ios-card);
-          border-radius: var(--radius-md, 12px);
+          background: var(--ios-card, #ffffff);
+          border-radius: 16px;
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+          transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
           cursor: pointer;
-          border: 1px solid rgba(0,0,0,0.06);
-          box-shadow: var(--shadow-1);
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         }
         .category-card:hover {
-          transform: translateY(-2px);
+          transform: translateY(-3px);
           border-color: var(--ios-olive);
-          box-shadow: var(--shadow-2);
+          box-shadow: 0 12px 28px -8px rgba(75, 107, 50, 0.2);
         }
         .category-card img {
           width: 100%;
-          height: 135px;
+          height: 138px;
           object-fit: cover;
           display: block;
+          transition: transform 0.4s ease;
+        }
+        .category-card:hover img {
+          transform: scale(1.04);
         }
         .category-card-content {
           padding: 0.95rem 1.1rem 1.1rem;
@@ -1566,17 +1584,18 @@ const Dashboard = () => {
           display: flex;
           align-items: center;
           gap: 1.15rem;
-          padding: 1rem 1.15rem;
-          background: var(--ios-secondary, #f8fafc);
-          border: 1px solid rgba(0,0,0,0.05);
-          border-radius: var(--radius-md, 12px);
-          transition: transform 0.2s, box-shadow 0.2s;
+          padding: 1rem 1.2rem;
+          background: var(--ios-card, #ffffff);
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          border-radius: 16px;
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+          transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
           text-decoration: none;
           color: inherit;
         }
         .recommendation-item:hover {
           transform: translateY(-2px);
-          box-shadow: var(--shadow-1);
+          box-shadow: 0 10px 24px -8px rgba(75, 107, 50, 0.18);
           border-color: var(--ios-olive);
         }
         .rec-rank {
