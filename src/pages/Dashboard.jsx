@@ -589,50 +589,52 @@ const Dashboard = () => {
   return (
     <div className="dashboard-wrapper">
       <div className="dashboard-content animate-fade-in">
-        <div className="welcome-hero animate-fade-in" style={bannerImageStyle(welcomeBanner, '--dash-welcome-img')}>
-          <div className="welcome-profile-row">
-            <div className="welcome-avatar">
-              {profile?.avatar_url ? (
-                <img src={profile.avatar_url} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <User size={38} color="white" />
-              )}
-            </div>
-            <div className="welcome-identity">
-              <h1 className="welcome-name">{profile?.full_name || 'Agniveer'}</h1>
-              <span className="welcome-status">
-                <span className={`welcome-status-dot ${profile?.profiling_completed ? 'ok' : 'pending'}`} />
-                {profile?.profiling_completed ? 'Profile Complete' : 'Profile Incomplete'}
-              </span>
-            </div>
+        {/* ─── TOP BENTO COMMAND ROW: HERO + NEXT STEP SIDE-BY-SIDE ─── */}
+        <div className="dash-top-bento">
+          <div className="welcome-hero animate-fade-in" style={bannerImageStyle(welcomeBanner, '--dash-welcome-img')}>
+            <div className="welcome-profile-row">
+              <div className="welcome-avatar">
+                {profile?.avatar_url ? (
+                  <img src={profile.avatar_url} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  <User size={34} color="white" />
+                )}
+              </div>
+              <div className="welcome-identity">
+                <span className="welcome-eyebrow">VETERAN COMMAND CENTER</span>
+                <h1 className="welcome-name">{profile?.full_name || 'Agniveer'}</h1>
+                <span className="welcome-status">
+                  <span className={`welcome-status-dot ${profile?.profiling_completed ? 'ok' : 'pending'}`} />
+                  {profile?.profiling_completed ? 'Profile Complete' : 'Profile Incomplete'}
+                </span>
+              </div>
 
-            <div className="welcome-actions">
-              <Button
-                variant="ghost"
-                onClick={handleOpenEditModal}
-                className="welcome-action-btn"
-              >
-                <Pencil size={14} aria-hidden="true" />
-                Edit Profile
-              </Button>
-              {!isEmployer && (
+              <div className="welcome-actions">
                 <Button
                   variant="ghost"
-                  onClick={handleRecalculate}
-                  disabled={loading}
-                  className="welcome-action-btn-secondary"
-                  aria-label="Recalculate Matches"
-                  title="Recalculate Matches"
+                  onClick={handleOpenEditModal}
+                  className="welcome-action-btn"
                 >
-                  {loading ? <RefreshCw className="animate-spin" size={14} /> : <RefreshCw size={14} />}
-                  <span className="welcome-action-label">Recalculate Matches</span>
+                  <Pencil size={14} aria-hidden="true" />
+                  Edit Profile
                 </Button>
-              )}
+                {!isEmployer && (
+                  <Button
+                    variant="ghost"
+                    onClick={handleRecalculate}
+                    disabled={loading}
+                    className="welcome-action-btn-secondary"
+                    aria-label="Recalculate Matches"
+                    title="Recalculate Matches"
+                  >
+                    {loading ? <RefreshCw className="animate-spin" size={14} /> : <RefreshCw size={14} />}
+                    <span className="welcome-action-label">Recalculate</span>
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
 
-          {!isEmployer && (
-            <>
+            {!isEmployer && (
               <div className="welcome-stat-row">
                 <div className="welcome-stat">
                   <span className="welcome-stat-value">{profile?.veer_score != null ? Math.round(profile.veer_score) : '—'}</span>
@@ -651,146 +653,231 @@ const Dashboard = () => {
                   <span className="welcome-stat-label">Skills</span>
                 </div>
               </div>
-            </>
+            )}
+
+            {!isEmployer && (primaryTargetExam || topExam) && (() => {
+              const objectiveExamId = primaryTargetExam?.id || topExam?.exam_id;
+              const objectiveExamName = primaryTargetExam?.name || topExam?.exam_name;
+              const { completedCount, totalCount } = countProgress(
+                primaryTargetExam ? primaryByCategory : topExamByCategory,
+                primaryTargetExam ? primaryCompletedIds : topExamCompletedIds
+              );
+              const objective = totalCount > 0 && completedCount === totalCount
+                ? {
+                    type: 'complete',
+                    title: `You've completed prep for ${objectiveExamName}`,
+                    subtitle: 'Keep your edge sharp with a mock test or past-year paper.',
+                    targetUrl: `/quiz-center?exam=${objectiveExamId}`,
+                    completedCount,
+                    totalCount,
+                  }
+                : {
+                    type: 'read',
+                    title: `Continue Preparing for ${objectiveExamName}`,
+                    subtitle: 'Complete today\'s study materials, guidebooks, and mock tests for your target exam.',
+                    targetUrl: `/learning-center?exam=${objectiveExamId}`,
+                    completedCount,
+                    totalCount,
+                  };
+              return (
+                <div className="dash-hero-objective">
+                  <TodayObjectiveCard
+                    examId={objectiveExamId}
+                    examName={objectiveExamName}
+                    objective={objective}
+                    compact
+                  />
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Top-Right Bento Slot: Your Next Step (or Tactical Quote if no exam) */}
+          {!isEmployer && topExam ? (
+            <div className="next-step-card dash-bento-next">
+              <div className="next-step-top">
+                <div className="next-step-thumb-sm">
+                  <ExamThumbnail
+                    label={topExam.exam_name}
+                    conductingBodyName={examThumbnails[topExam.exam_id]?.conductingBody}
+                    thumbnailSubject={examThumbnails[topExam.exam_id]?.thumbnailSubject}
+                    categoryName={examThumbnails[topExam.exam_id]?.category}
+                    level={examThumbnails[topExam.exam_id]?.level}
+                    size="lg"
+                  />
+                </div>
+                <div className="next-step-info">
+                  <span className="next-step-eyebrow">YOUR NEXT STEP</span>
+                  <h3>{topExam.exam_name}</h3>
+                  {topExam.career_track && <p className="next-step-body"><Briefcase size={13} /> {topExam.career_track}</p>}
+                </div>
+                {topExam.score != null && (() => {
+                  const pct = Math.min(Math.round(topExam.score), 100);
+                  const r = 26;
+                  const c = 2 * Math.PI * r;
+                  return (
+                    <div className="match-ring" style={{ width: 62, height: 62 }}>
+                      <svg width="62" height="62" viewBox="0 0 62 62">
+                        <circle cx="31" cy="31" r={r} fill="none" stroke="rgba(75,107,50,0.12)" strokeWidth="5.5" />
+                        <circle
+                          cx="31" cy="31" r={r} fill="none" stroke="var(--ios-olive)" strokeWidth="5.5"
+                          strokeDasharray={c} strokeDashoffset={c - (pct / 100) * c}
+                          strokeLinecap="round" transform="rotate(-90 31 31)"
+                        />
+                      </svg>
+                      <div className="match-ring-label">
+                        <strong style={{ fontSize: '0.85rem' }}>{pct}%</strong>
+                        <span>Match</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {topExamProgress != null ? (
+                <div className="next-step-progress">
+                  <div className="score-bar-bg"><div className="score-bar-fill" style={{ width: `${topExamProgress}%` }}></div></div>
+                  <span>{topExamProgress}% prepared — {topExamExplored} of {topExamTotal} resources explored</span>
+                </div>
+              ) : topExamTotal > 0 && (
+                <p className="card-desc" style={{ margin: 0, fontSize: '0.82rem' }}>You have {topExamTotal} resource{topExamTotal === 1 ? '' : 's'} available.</p>
+              )}
+
+              {!topExamContentLoading && topExamSubjects.length > 0 && (
+                <div className="next-step-subjects">
+                  {topExamSubjects.slice(0, 4).map((label) => (
+                    <span key={label} className="next-step-subject"><CheckCircle2 size={12} color="#16a34a" /> {label}</span>
+                  ))}
+                </div>
+              )}
+
+              {topExam.exam_id && (
+                <Link to={`/learning-center?exam=${topExam.exam_id}`} state={{ from: '/dashboard' }} className="btn-primary ios-pill next-step-cta" style={{ width: '100%', justifyContent: 'center', marginTop: 'auto' }}>
+                  Continue Preparation <ArrowRight size={15} />
+                </Link>
+              )}
+            </div>
+          ) : (
+            <Card padding="sm" className="rail-card rail-quote">
+              <Quote size={20} />
+              <p className="rail-quote-text">Same discipline.<br />New horizons.</p>
+              <p className="rail-quote-sub">Opportunities don't end with service. They evolve.</p>
+            </Card>
           )}
         </div>
 
-        {!isEmployer && (primaryTargetExam || topExam) && (() => {
-          const objectiveExamId = primaryTargetExam?.id || topExam?.exam_id;
-          const objectiveExamName = primaryTargetExam?.name || topExam?.exam_name;
-          const { completedCount, totalCount } = countProgress(
-            primaryTargetExam ? primaryByCategory : topExamByCategory,
-            primaryTargetExam ? primaryCompletedIds : topExamCompletedIds
-          );
-          const objective = totalCount > 0 && completedCount === totalCount
-            ? {
-                type: 'complete',
-                title: `You've completed prep for ${objectiveExamName}`,
-                subtitle: 'Keep your edge sharp with a mock test or past-year paper.',
-                targetUrl: `/quiz-center?exam=${objectiveExamId}`,
-                completedCount,
-                totalCount,
-              }
-            : {
-                type: 'read',
-                title: `Continue Preparing for ${objectiveExamName}`,
-                subtitle: 'Complete today\'s study materials, guidebooks, and mock tests for your target exam.',
-                targetUrl: `/learning-center?exam=${objectiveExamId}`,
-                completedCount,
-                totalCount,
-              };
-          return (
-            <div style={{ marginBottom: '1.5rem' }}>
-              <TodayObjectiveCard
-                examId={objectiveExamId}
-                examName={objectiveExamName}
-                objective={objective}
-                compact
-              />
-            </div>
-          );
-        })()}
+        {/* ─── QUICK ACTION LAUNCH DOCK ─── */}
+        {!isEmployer && (
+          <div className="dash-action-dock">
+            <button type="button" className="dash-dock-pill" onClick={handleOpenEditModal}>
+              <User size={15} /> <span>Update Profile</span>
+            </button>
+            <button type="button" className="dash-dock-pill" onClick={() => navigate('/jobs')}>
+              <Briefcase size={15} /> <span>Browse Jobs</span>
+            </button>
+            <button type="button" className="dash-dock-pill" onClick={() => navigate('/messaging')}>
+              <MessageSquare size={15} /> <span>Messages</span>
+            </button>
+            <button type="button" className="dash-dock-pill" onClick={() => navigate('/cv')}>
+              <FileText size={15} /> <span>ATS CV Builder</span>
+            </button>
+            <button type="button" className="dash-dock-pill" onClick={() => navigate('/quiz-center')}>
+              <Zap size={15} /> <span>Mock Tests</span>
+            </button>
+          </div>
+        )}
 
         <div className="dashboard-body">
         <div className="dashboard-main">
-          {/* Your Next Step — the single highest-priority action, front and
-              center. Absent for employers and for anyone with no matches. */}
-          {!isEmployer && topExam && (
-            <section>
-              <div className="section-header-plain">
-                <div><h2>Your Next Step</h2></div>
-                <Link to="/learning-center" className="section-view-all">View All <ArrowRight size={14} /></Link>
-              </div>
-              <div className="next-step-card">
-                <div className="next-step-top">
-                  <div className="next-step-thumb">
-                    <ExamThumbnail
-                      label={topExam.exam_name}
-                      conductingBodyName={examThumbnails[topExam.exam_id]?.conductingBody}
-                      thumbnailSubject={examThumbnails[topExam.exam_id]?.thumbnailSubject}
-                      categoryName={examThumbnails[topExam.exam_id]?.category}
-                      level={examThumbnails[topExam.exam_id]?.level}
-                      size="lg"
-                    />
-                  </div>
-                  <div className="next-step-info">
-                    <span className="next-step-eyebrow">Prepare for</span>
-                    <h3>{topExam.exam_name}</h3>
-                    {topExam.career_track && <p className="next-step-body"><Briefcase size={13} /> {topExam.career_track}</p>}
-                  </div>
-                  {topExam.score != null && (() => {
-                    const pct = Math.min(Math.round(topExam.score), 100);
-                    const r = 30;
-                    const c = 2 * Math.PI * r;
-                    return (
-                      <div className="match-ring">
-                        <svg width="72" height="72" viewBox="0 0 72 72">
-                          <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(75,107,50,0.12)" strokeWidth="6" />
-                          <circle
-                            cx="36" cy="36" r={r} fill="none" stroke="var(--ios-olive)" strokeWidth="6"
-                            strokeDasharray={c} strokeDashoffset={c - (pct / 100) * c}
-                            strokeLinecap="round" transform="rotate(-90 36 36)"
-                          />
-                        </svg>
-                        <div className="match-ring-label">
-                          <strong>{pct}%</strong>
-                          <span>Match</span>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {topExamProgress != null ? (
-                  <div className="next-step-progress">
-                    <div className="score-bar-bg"><div className="score-bar-fill" style={{ width: `${topExamProgress}%` }}></div></div>
-                    <span>{topExamProgress}% prepared — {topExamExplored} of {topExamTotal} resources explored</span>
-                  </div>
-                ) : topExamTotal > 0 && (
-                  <p className="card-desc">You have {topExamTotal} resource{topExamTotal === 1 ? '' : 's'} available.</p>
-                )}
-
-                {!topExamContentLoading && topExamSubjects.length > 0 && (
-                  <div className="next-step-subjects">
-                    {topExamSubjects.map((label) => (
-                      <span key={label} className="next-step-subject"><CheckCircle2 size={13} color="#16a34a" /> {label}</span>
-                    ))}
-                  </div>
-                )}
-
-                {topExam.exam_id && (
-                  <Link to={`/learning-center?exam=${topExam.exam_id}`} state={{ from: '/dashboard' }} className="btn-primary ios-pill next-step-cta">
-                    Continue Preparation <ArrowRight size={16} />
-                  </Link>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* Learning Center Section */}
+          {/* ─── 3-COLUMN COMPACT HUBS BENTO (LEARNING · NETWORK · FINANCE) ─── */}
           <section>
             <div className="section-header-plain">
               <div>
-                <h2>Learning Center</h2>
-                <p>Your preparation resources</p>
+                <h2>Mission Hubs</h2>
+                <p>Direct access to preparation, veteran network, and financial planning</p>
               </div>
-              <Link to="/learning-center" className="section-view-all" aria-label="View all: Learning Center">View All <ArrowRight size={14} /></Link>
             </div>
-            <div className="category-grid">
-              {[
-                { id: 'study-guides', title: 'Study Guides', icon: 'S10_study_guide.png', desc: 'Guides & précis', path: '/learning-center' },
-                { id: 'pyq', title: 'PYQ Center', icon: 'S09_learning_center.png', desc: 'Practice previous year papers', path: '/pyq-center' },
-                { id: 'quiz', title: 'Quiz Center', icon: 'S11_mock_test.png', desc: 'Timed mock tests & drills', path: '/quiz-center' }
-              ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => navigate(cat.path)}>
-                  <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
-                  <div className="category-card-content">
-                    <h3>{cat.title}</h3>
-                    <p>{cat.desc}</p>
-                    <span className="nav-card-cta">Explore <ArrowRight size={12} /></span>
+            <div className="dash-hubs-bento">
+              {/* Hub 1: Learning Center */}
+              <div className="dash-hub-card">
+                <div className="dash-hub-head">
+                  <div>
+                    <h3>Learning Center</h3>
+                    <p>Your preparation resources</p>
                   </div>
+                  <Link to="/learning-center" className="section-view-all" aria-label="View all: Learning Center">All <ArrowRight size={12} /></Link>
                 </div>
-              ))}
+                <div className="dash-hub-items">
+                  {[
+                    { id: 'study-guides', title: 'Study Guides', icon: 'S10_study_guide.png', desc: 'Guides & précis', path: '/learning-center' },
+                    { id: 'pyq', title: 'PYQ Center', icon: 'S09_learning_center.png', desc: 'Previous year papers', path: '/pyq-center' },
+                    { id: 'quiz', title: 'Quiz Center', icon: 'S11_mock_test.png', desc: 'Timed mock tests', path: '/quiz-center' },
+                  ].map((cat) => (
+                    <div key={cat.id} className="dash-hub-row" onClick={() => navigate(cat.path)}>
+                      <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
+                      <div className="dash-hub-row-text">
+                        <strong>{cat.title}</strong>
+                        <span>{cat.desc}</span>
+                      </div>
+                      <ArrowRight size={14} className="dash-hub-arrow" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Hub 2: My Network */}
+              <div className="dash-hub-card">
+                <div className="dash-hub-head">
+                  <div>
+                    <h3>My Network</h3>
+                    <p>Connections for transition</p>
+                  </div>
+                  <Link to="/network" className="section-view-all" aria-label="View all: My Network">All <ArrowRight size={12} /></Link>
+                </div>
+                <div className="dash-hub-items">
+                  {[
+                    { id: 'peers', title: 'Peers', icon: 'S30_peer_network.png', desc: 'Transitioning veterans', to: '/network?tab=veterans' },
+                    { id: 'mentors', title: 'Mentorship', icon: 'S26_mentor.png', desc: 'Guidance from veterans', to: '/network?tab=mentors' },
+                    { id: 'recruiters', title: 'Recruiters', icon: 'S29_recruiter.png', desc: 'Corporate connections', to: '/network?tab=recruiters' },
+                  ].map((cat) => (
+                    <div key={cat.id} className="dash-hub-row" onClick={() => navigate(cat.to)}>
+                      <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
+                      <div className="dash-hub-row-text">
+                        <strong>{cat.title}</strong>
+                        <span>{cat.desc}</span>
+                      </div>
+                      <ArrowRight size={14} className="dash-hub-arrow" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Hub 3: Financial Guidance */}
+              <div className="dash-hub-card">
+                <div className="dash-hub-head">
+                  <div>
+                    <h3>Financial Guidance</h3>
+                    <p>Schemes, loans &amp; pension</p>
+                  </div>
+                  <Link to="/financial-guidance" className="section-view-all" aria-label="View all: Financial Guidance">All <ArrowRight size={12} /></Link>
+                </div>
+                <div className="dash-hub-items">
+                  {[
+                    { id: 'loans', title: 'Education Loans', icon: 'S32_education_loan.png', desc: 'Low-interest rates', to: '/financial-guidance?topic=loans' },
+                    { id: 'seed', title: 'Start-up Funding', icon: 'S35_business_funding.png', desc: 'Seed capital schemes', to: '/financial-guidance?topic=startup' },
+                    { id: 'pension', title: 'Pension Guidance', icon: 'S36_financial_readiness.png', desc: 'Maximize benefits', to: '/financial-guidance?topic=pension' },
+                  ].map((cat) => (
+                    <div key={cat.id} className="dash-hub-row" onClick={() => navigate(cat.to)}>
+                      <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
+                      <div className="dash-hub-row-text">
+                        <strong>{cat.title}</strong>
+                        <span>{cat.desc}</span>
+                      </div>
+                      <ArrowRight size={14} className="dash-hub-arrow" />
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -808,62 +895,45 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* Informational Guidance Callout */}
-            <div className="recommendations-guidance-card">
-              <div className="guidance-card-left">
-                <div className="guidance-icon-circle">
-                  <ShieldCheck size={22} color="var(--ios-olive)" />
-                </div>
-                <div className="guidance-text">
-                  <h4>Curated from your preferences & current vacancies</h4>
-                  <p>
-                    These <strong>top 10 recommendations</strong> are ranked dynamically based on your military background, educational qualification, preferred states, and current Ex-Servicemen (ESM) vacancy quotas.
-                  </p>
-                </div>
-              </div>
-            </div>
-
             {recommendations.length > 0 ? (
-              <>
-                <div className="recommendations-list">
-                  {recommendations.slice(0, 10).map((rec, idx) => (
-                    <Link
-                      key={rec.exam_id || idx}
-                      to={rec.exam_id ? `/learning-center?exam=${rec.exam_id}` : '/learning-center'}
-                      state={rec.exam_id ? { from: '/dashboard' } : undefined}
-                      className="recommendation-item"
-                    >
-                      <div className="rec-rank">{idx + 1}</div>
-                      <ExamThumbnail
-                        label={rec.exam_name}
-                        conductingBodyName={examThumbnails[rec.exam_id]?.conductingBody}
-                        thumbnailSubject={examThumbnails[rec.exam_id]?.thumbnailSubject}
-                        categoryName={examThumbnails[rec.exam_id]?.category || rec.category || rec.career_track}
-                        size="sm"
-                      />
-                      <div className="rec-info">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                          <h3 style={{ fontSize: '1.05rem', margin: 0 }}>{rec.exam_name}</h3>
-                          {idx === 0 && <span className="rec-top-tag">Top Fit</span>}
-                          {rec.category && <span className="rec-cat-tag">{rec.category}</span>}
-                        </div>
-                        <div className="rec-meta" style={{ marginTop: '0.25rem' }}>
-                          <span><Briefcase size={14} /> {rec.career_track}</span>
-                          {rec.state_ut && <span><MapPin size={14} /> {rec.state_ut}</span>}
-                          {rec.vacancy_count ? <span><strong>{rec.vacancy_count}</strong> Vacancies</span> : null}
-                        </div>
+              <div className="recommendations-list">
+                {recommendations.slice(0, 10).map((rec, idx) => (
+                  <Link
+                    key={rec.exam_id || idx}
+                    to={rec.exam_id ? `/learning-center?exam=${rec.exam_id}` : '/learning-center'}
+                    state={rec.exam_id ? { from: '/dashboard' } : undefined}
+                    className={`recommendation-item ${idx === 0 ? 'recommendation-item-top' : ''}`}
+                  >
+                    <div className="rec-rank">{idx + 1}</div>
+                    <ExamThumbnail
+                      label={rec.exam_name}
+                      conductingBodyName={examThumbnails[rec.exam_id]?.conductingBody}
+                      thumbnailSubject={examThumbnails[rec.exam_id]?.thumbnailSubject}
+                      categoryName={examThumbnails[rec.exam_id]?.category || rec.category || rec.career_track}
+                      size="sm"
+                    />
+                    <div className="rec-info">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <h3 style={{ fontSize: '1.02rem', margin: 0 }}>{rec.exam_name}</h3>
+                        {idx === 0 && <span className="rec-top-tag">Top Fit</span>}
+                        {rec.category && <span className="rec-cat-tag">{rec.category}</span>}
                       </div>
-                      <div className="rec-score-section">
-                        <div className="score-bar-bg">
-                          <div className="score-bar-fill" style={{ width: `${Math.min(rec.score, 100)}%` }}></div>
-                        </div>
-                        <span className="score-text">{Math.min(Math.round(rec.score), 100)}% Match</span>
+                      <div className="rec-meta" style={{ marginTop: '0.25rem' }}>
+                        <span><Briefcase size={14} /> {rec.career_track}</span>
+                        {rec.state_ut && <span><MapPin size={14} /> {rec.state_ut}</span>}
+                        {rec.vacancy_count ? <span><strong>{rec.vacancy_count}</strong> Vacancies</span> : null}
                       </div>
-                      <ArrowRight size={16} color="var(--ios-olive)" />
-                    </Link>
-                  ))}
-                </div>
-              </>
+                    </div>
+                    <div className="rec-score-section">
+                      <div className="score-bar-bg">
+                        <div className="score-bar-fill" style={{ width: `${Math.min(rec.score, 100)}%` }}></div>
+                      </div>
+                      <span className="score-text">{Math.min(Math.round(rec.score), 100)}% Match</span>
+                    </div>
+                    <ArrowRight size={16} color="var(--ios-olive)" />
+                  </Link>
+                ))}
+              </div>
             ) : (
               <div className="empty-matches">
                 <p>No matches found yet.</p>
@@ -871,71 +941,10 @@ const Dashboard = () => {
               </div>
             )}
           </section>
-
-          {/* My Network Section */}
-          <section>
-            <div className="section-header-plain">
-              <div>
-                <h2>My Network</h2>
-                <p>Build connections that help your transition</p>
-              </div>
-              <Link to="/network" className="section-view-all" aria-label="View all: My Network">View All <ArrowRight size={14} /></Link>
-            </div>
-            <div className="category-grid">
-              {[
-                { id: 'peers', title: 'Peers', icon: 'S30_peer_network.png', desc: 'Fellow transitioning veterans', to: '/network?tab=veterans' },
-                { id: 'mentors', title: 'Mentorship', icon: 'S26_mentor.png', desc: 'Guidance from veterans', to: '/network?tab=mentors' },
-                { id: 'recruiters', title: 'Recruiters', icon: 'S29_recruiter.png', desc: 'Direct corporate connections', to: '/network?tab=recruiters' }
-              ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => navigate(cat.to)}>
-                  <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
-                  <div className="category-card-content">
-                    <h3>{cat.title}</h3>
-                    <p>{cat.desc}</p>
-                    <span className="nav-card-cta">Explore <ArrowRight size={12} /></span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Financial Guidance Section */}
-          <section>
-            <div className="section-header-plain">
-              <div>
-                <h2>Financial Guidance</h2>
-                <p>Schemes, loans, and pension support</p>
-              </div>
-              <Link to="/financial-guidance" className="section-view-all" aria-label="View all: Financial Guidance">View All <ArrowRight size={14} /></Link>
-            </div>
-            <div className="category-grid">
-              {[
-                { id: 'loans', title: 'Education Loans', icon: 'S32_education_loan.png', desc: 'Low-interest rates', to: '/financial-guidance?topic=loans' },
-                { id: 'seed', title: 'Start-up Funding', icon: 'S35_business_funding.png', desc: 'Seed capital schemes', to: '/financial-guidance?topic=startup' },
-                { id: 'pension', title: 'Pension Guidance', icon: 'S36_financial_readiness.png', desc: 'Maximize your benefits', to: '/financial-guidance?topic=pension' }
-              ].map(cat => (
-                <div key={cat.id} className="category-card" onClick={() => navigate(cat.to)}>
-                  <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
-                  <div className="category-card-content">
-                    <h3>{cat.title}</h3>
-                    <p>{cat.desc}</p>
-                    <span className="nav-card-cta">Explore <ArrowRight size={12} /></span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
 
-        {/* Right utility rail — secondary, at-a-glance modules that support
-            the main column's actions without competing with them. */}
+        {/* Right utility rail */}
         <aside className="dashboard-rail">
-          <Card padding="sm" className="rail-card rail-quote">
-            <Quote size={18} color="var(--ios-olive)" />
-            <p className="rail-quote-text">Same discipline.<br />New horizons.</p>
-            <p className="rail-quote-sub">Opportunities don't end with service. They evolve.</p>
-          </Card>
-
           {!isEmployer && alignmentBars.length > 0 && (
             <Card padding="sm" className="rail-card">
               <div className="rail-card-header">
@@ -957,34 +966,6 @@ const Dashboard = () => {
             </Card>
           )}
 
-          <Link to="/learning-center" className="rail-card rail-promo" style={bannerImageStyle(learningPromoBanner, '--dash-learning-promo-img')}>
-            <h3>{learningPromoBanner.title}<br />{learningPromoBanner.title_highlight}</h3>
-            <p>{learningPromoBanner.subtitle}</p>
-            <span className="rail-promo-cta">{learningPromoBanner.cta_label} <ArrowRight size={14} /></span>
-          </Link>
-
-          {!isEmployer && (
-            <Card padding="sm" className="rail-card">
-              <div className="rail-card-header">
-                <span className="rail-card-title"><Zap size={15} /> Quick Actions</span>
-              </div>
-              <div className="quick-actions-grid">
-                <button type="button" className="quick-action-btn" onClick={handleOpenEditModal}>
-                  <User size={17} /> Update Profile
-                </button>
-                <button type="button" className="quick-action-btn" onClick={() => navigate('/jobs')}>
-                  <Briefcase size={17} /> Browse Jobs
-                </button>
-                <button type="button" className="quick-action-btn" onClick={() => navigate('/messaging')}>
-                  <MessageSquare size={17} /> Message Network
-                </button>
-                <button type="button" className="quick-action-btn" onClick={() => navigate('/network')}>
-                  <Compass size={17} /> Get Career Advice
-                </button>
-              </div>
-            </Card>
-          )}
-
           {!isEmployer && (
             <Card padding="sm" className="rail-card">
               <div className="rail-card-header">
@@ -997,6 +978,18 @@ const Dashboard = () => {
               </Link>
             </Card>
           )}
+
+          <Link to="/learning-center" className="rail-card rail-promo" style={bannerImageStyle(learningPromoBanner, '--dash-learning-promo-img')}>
+            <h3>{learningPromoBanner.title}<br />{learningPromoBanner.title_highlight}</h3>
+            <p>{learningPromoBanner.subtitle}</p>
+            <span className="rail-promo-cta">{learningPromoBanner.cta_label} <ArrowRight size={14} /></span>
+          </Link>
+
+          <Card padding="sm" className="rail-card rail-quote">
+            <Quote size={18} />
+            <p className="rail-quote-text">Same discipline.<br />New horizons.</p>
+            <p className="rail-quote-sub">Opportunities don't end with service. They evolve.</p>
+          </Card>
         </aside>
         </div>
       </div>
@@ -1011,8 +1004,173 @@ const Dashboard = () => {
           padding: 2rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
           box-sizing: border-box;
         }
-        .welcome-hero {
+        .dash-top-bento {
+          display: grid;
+          grid-template-columns: 1.55fr 1fr;
+          gap: 1.25rem;
+          margin-bottom: 1.25rem;
+          align-items: stretch;
+        }
+        .dash-bento-next {
+          height: 100%;
+          box-sizing: border-box;
+        }
+        .next-step-thumb-sm {
+          width: 76px;
+          flex-shrink: 0;
+        }
+        .welcome-eyebrow {
+          font-size: 0.65rem;
+          font-weight: 800;
+          letter-spacing: 0.16em;
+          color: #C9A84C;
+          text-transform: uppercase;
+        }
+        .dash-hero-objective {
+          position: relative;
+          z-index: 2;
+          margin-top: 0.25rem;
+        }
+        .dash-action-dock {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.65rem;
           margin-bottom: 1.75rem;
+          padding: 0.75rem;
+          border-radius: 16px;
+          background: var(--ios-card, #ffffff);
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+        .dash-dock-pill {
+          flex: 1 1 140px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          padding: 0.65rem 1rem;
+          border-radius: 12px;
+          border: 1px solid rgba(75, 107, 50, 0.16);
+          background: rgba(75, 107, 50, 0.06);
+          color: var(--ios-text);
+          font-size: 0.8rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .dash-dock-pill svg {
+          color: var(--ios-olive);
+        }
+        .dash-dock-pill:hover {
+          background: var(--ios-olive);
+          border-color: var(--ios-olive);
+          color: #ffffff;
+          transform: translateY(-1px);
+        }
+        .dash-dock-pill:hover svg {
+          color: #ffffff;
+        }
+        .dash-hubs-bento {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1rem;
+        }
+        .dash-hub-card {
+          background: var(--ios-card, #ffffff);
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          border-radius: 18px;
+          padding: 1.15rem;
+          box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.06);
+          display: flex;
+          flex-direction: column;
+          gap: 0.9rem;
+        }
+        .dash-hub-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 0.5rem;
+          padding-bottom: 0.7rem;
+          border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+        }
+        .dash-hub-head h3 {
+          margin: 0;
+          font-size: 1rem;
+          font-weight: 800;
+          color: var(--ios-text);
+        }
+        .dash-hub-head p {
+          margin: 0.15rem 0 0;
+          font-size: 0.74rem;
+          color: var(--c-ink-4, #64748b);
+        }
+        .dash-hub-items {
+          display: flex;
+          flex-direction: column;
+          gap: 0.55rem;
+        }
+        .dash-hub-row {
+          display: flex;
+          align-items: center;
+          gap: 0.7rem;
+          padding: 0.55rem 0.65rem;
+          border-radius: 12px;
+          background: var(--ios-secondary, #f8fafc);
+          border: 1px solid transparent;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+        .dash-hub-row:hover {
+          border-color: var(--ios-olive);
+          background: rgba(75, 107, 50, 0.06);
+          transform: translateX(2px);
+        }
+        .dash-hub-row img {
+          width: 38px;
+          height: 38px;
+          border-radius: 9px;
+          object-fit: cover;
+          flex-shrink: 0;
+        }
+        .dash-hub-row-text {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+        }
+        .dash-hub-row-text strong {
+          font-size: 0.82rem;
+          font-weight: 700;
+          color: var(--ios-text);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .dash-hub-row-text span {
+          font-size: 0.71rem;
+          color: var(--c-ink-4, #64748b);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .dash-hub-arrow {
+          color: var(--ios-olive);
+          flex-shrink: 0;
+        }
+        .recommendation-item-top {
+          border-color: rgba(75, 107, 50, 0.35);
+          background: linear-gradient(90deg, rgba(75, 107, 50, 0.04) 0%, var(--ios-card, #ffffff) 40%);
+        }
+        @media (max-width: 1120px) {
+          .dash-top-bento {
+            grid-template-columns: 1fr;
+          }
+          .dash-hubs-bento {
+            grid-template-columns: 1fr;
+          }
+        }
+        .welcome-hero {
+          margin-bottom: 0;
           background-image: linear-gradient(125deg, rgba(7, 20, 12, 0.93) 0%, rgba(13, 35, 21, 0.86) 58%, rgba(46, 74, 31, 0.72) 100%), var(--dash-welcome-img, url("/veernxt_assets/banners/B14_next_chapter.png"));
           background-size: cover;
           background-position: center;
