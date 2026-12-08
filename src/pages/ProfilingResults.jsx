@@ -109,7 +109,8 @@ const ExamPrepSection = ({ exam }) => {
         }
 
         let quizRows = [];
-        const targetExamIds = [exam.lc_exam_id, exam.exam_id].filter(Boolean);
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const targetExamIds = [exam.lc_exam_id, exam.exam_id].filter((id) => id && UUID_RE.test(id));
         if (targetExamIds.length > 0) {
           const [{ data: mapRows }, { data: linked }] = await Promise.all([
             supabase.from('lc_exam_quiz_map').select('quiz_id').in('exam_id', targetExamIds),

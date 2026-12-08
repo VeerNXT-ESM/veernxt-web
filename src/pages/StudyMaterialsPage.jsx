@@ -350,6 +350,11 @@ export default function StudyMaterialsPage() {
       if (!selectedExam?.id) return;
       try {
         const catFilter = isGuide ? 'Guide' : 'Precis';
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!UUID_RE.test(selectedExam.id)) {
+          if (!cancelled) setExamLinkedRows([]);
+          return;
+        }
         const { data: mappings } = await supabase
           .from('lc_exam_resource_map')
           .select('resource_id, category')

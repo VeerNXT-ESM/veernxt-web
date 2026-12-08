@@ -64,9 +64,23 @@ export default function QuizCenter() {
             setProfile(profileRow);
             const recs = profileRow.recommendations || [];
             const examIdToLoad = activeExamId || recs[0]?.exam_id;
-            const recExamIds = activeExamId
+            const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const rawRecIds = activeExamId
               ? [activeExamId]
               : [...new Set(recs.flatMap((r) => [r.lc_exam_id, r.exam_id]).filter(Boolean))];
+            let recExamIds = rawRecIds.filter((id) => UUID_RE.test(id));
+            const legacyIds = rawRecIds.filter((id) => !UUID_RE.test(id));
+            if (legacyIds.length > 0) {
+              try {
+                const { data: legRows } = await supabase
+                  .from('lc_exam_legacy_map')
+                  .select('lc_exam_id')
+                  .in('legacy_exam_id', legacyIds);
+                if (legRows) {
+                  recExamIds = [...new Set([...recExamIds, ...legRows.map((l) => l.lc_exam_id).filter(Boolean)])];
+                }
+              } catch { /* ignore */ }
+            }
 
             if (examIdToLoad) {
               try {

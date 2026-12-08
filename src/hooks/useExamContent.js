@@ -37,11 +37,31 @@ const RESOURCE_CATEGORIES = ['Intro', 'Guide', 'Precis', 'PYQ'];
 // that was otherwise only reachable via the fallback, since the fallback
 // never ran at all once the exam had *a* mapping. Confirmed live 2026-09-17:
 // 18 exams had real Guide/Precis content sitting unreachable this way.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function resolveLcExamUuid(examId) {
+  if (!examId) return null;
+  if (UUID_RE.test(examId)) return examId;
+  try {
+    const { data } = await supabase
+      .from('lc_exam_legacy_map')
+      .select('lc_exam_id')
+      .eq('legacy_exam_id', examId)
+      .limit(1)
+      .maybeSingle();
+    return data?.lc_exam_id || null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchMappedResources(examId) {
+  const uuid = await resolveLcExamUuid(examId);
+  if (!uuid) return { resources: [], mappedCategories: new Set() };
   const { data: mappings } = await supabase
     .from('lc_exam_resource_map')
     .select('resource_id, category')
-    .eq('exam_id', examId);
+    .eq('exam_id', uuid);
   if (!mappings || mappings.length === 0) return { resources: [], mappedCategories: new Set() };
 
   const resourceIds = mappings.map((m) => m.resource_id);
@@ -163,7 +183,9 @@ async function upgradeToCanonicalFormat(resources) {
 // does this return null, so the syllabus page omits the section entirely
 // rather than showing an empty placeholder.
 async function fetchExamIntro(examId) {
-  const { data: intro } = await supabase.from('lc_exam_intro').select('*').eq('exam_id', examId).maybeSingle();
+  const uuid = await resolveLcExamUuid(examId);
+  if (!uuid) return null;
+  const { data: intro } = await supabase.from('lc_exam_intro').select('*').eq('exam_id', uuid).maybeSingle();
 
   if (intro?.source === 'auto' && intro.resource_id) {
     const { data: resource } = await supabase.from('resources').select('*').eq('resource_id', intro.resource_id).maybeSingle();
@@ -175,7 +197,7 @@ async function fetchExamIntro(examId) {
   const { data: mapRows } = await supabase
     .from('lc_exam_resource_map')
     .select('resource_id')
-    .eq('exam_id', examId)
+    .eq('exam_id', uuid)
     .eq('category', 'Intro')
     .limit(1);
   const fallbackResourceId = mapRows?.[0]?.resource_id;
