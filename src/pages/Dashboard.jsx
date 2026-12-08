@@ -703,6 +703,8 @@ const Dashboard = () => {
                     conductingBodyName={examThumbnails[topExam.exam_id]?.conductingBody}
                     thumbnailSubject={examThumbnails[topExam.exam_id]?.thumbnailSubject}
                     categoryName={examThumbnails[topExam.exam_id]?.category || topExam.category || topExam.career_track}
+                    level={examThumbnails[topExam.exam_id]?.level || (topExam.state_ut ? 'state' : 'central')}
+                    stateName={topExam.state_ut || ''}
                     size="sm"
                   />
                 </div>
@@ -924,6 +926,8 @@ const Dashboard = () => {
                       conductingBodyName={examThumbnails[rec.exam_id]?.conductingBody}
                       thumbnailSubject={examThumbnails[rec.exam_id]?.thumbnailSubject}
                       categoryName={examThumbnails[rec.exam_id]?.category || rec.category || rec.career_track}
+                      level={examThumbnails[rec.exam_id]?.level || (rec.state_ut ? 'state' : 'central')}
+                      stateName={rec.state_ut || ''}
                       size="sm"
                     />
                     <div className="rec-info">

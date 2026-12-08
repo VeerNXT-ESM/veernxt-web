@@ -10,6 +10,7 @@
 import { useState, useEffect } from 'react';
 import { getSubjectByKey, getFamilyHex } from '../../lib/thumbnailTaxonomy';
 import { useThumbnails } from '../../lib/thumbnailStore';
+import { getCategoryBannerImage } from '../../lib/categoryBannerHelper';
 
 function abbreviate(name) {
   if (!name) return '';
@@ -27,11 +28,12 @@ const LEVEL_BADGE = { central: 'CENTRAL', state: 'STATE', ut: 'UT' };
  * the solid colour.
  * level: 'central' | 'state' | 'ut'
  */
-const ExamThumbnail = ({ label, conductingBodyName, thumbnailSubject, accentColor, categoryName, level, size = 'sm' }) => {
+const ExamThumbnail = ({ label, conductingBodyName, thumbnailSubject, accentColor, categoryName, level, stateName, size = 'sm' }) => {
   const subject = getSubjectByKey(thumbnailSubject);
   const bg = accentColor || getFamilyHex(subject.family);
   const { categoryUrl, subjectUrl } = useThumbnails();
-  const image = categoryUrl(categoryName) || categoryUrl(conductingBodyName) || subjectUrl(thumbnailSubject) || null;
+  const bannerImage = categoryName ? getCategoryBannerImage(categoryName, level || 'central', stateName || '') : null;
+  const image = bannerImage || categoryUrl(categoryName) || categoryUrl(conductingBodyName) || subjectUrl(thumbnailSubject) || null;
   const [failedImage, setFailedImage] = useState(null);
   useEffect(() => { setFailedImage(null); }, [image]);
 
