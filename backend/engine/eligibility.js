@@ -142,6 +142,14 @@ export const STATE_INFERENCE_RULES = [
   { pattern: /andaman/i, state: 'Andaman and Nicobar Islands' },
   { pattern: /ladakh/i, state: 'Ladakh' },
   { pattern: /chandigarh/i, state: 'Chandigarh' },
+  { pattern: /manipur|\bimphal\b/i, state: 'Manipur' },
+  { pattern: /mizoram|\bmzjs\b|\baizawl\b/i, state: 'Mizoram' },
+  { pattern: /meghalaya|\bshillong\b/i, state: 'Meghalaya' },
+  { pattern: /tripura|\btpsc\b|\btrbt\b|\bagartala\b/i, state: 'Tripura' },
+  { pattern: /nagaland|\bnpsc\b|\bkohima\b/i, state: 'Nagaland' },
+  { pattern: /arunachal|\bitanagar\b/i, state: 'Arunachal Pradesh' },
+  { pattern: /sikkim|\bspsc\b|\bgangtok\b/i, state: 'Sikkim' },
+  { pattern: /dadra|nagar\s*haveli|daman|diu/i, state: 'Dadra & Nagar Haveli and Daman & Diu' },
 ];
 
 export function inferState(name, body, current) {

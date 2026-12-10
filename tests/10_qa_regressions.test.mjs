@@ -75,6 +75,37 @@ test('Bug 9: inferState & checkEligibility reject other-state city metro exams f
   }
 });
 
+test('Bug 9b: inferState catches ALL Northeast states & UTs across all 1,629 exams in exam_master.json', () => {
+  const raw = JSON.parse(read('backend/engine/data/exam_master.json'));
+  const ALL_NE_UT_RE = /\b(manipur|mizoram|mzjs|meghalaya|tripura|tpsc|trbt|nagaland|npsc|arunachal|sikkim|spsc|daman|diu|dadra|nagar\s*haveli)\b/i;
+
+  const missed = [];
+  for (const ex of raw.exams) {
+    const st = inferState(ex.exam_name, ex.conducting_body, ex.state_ut);
+    if (!st && ALL_NE_UT_RE.test(`${ex.exam_name} ${ex.conducting_body || ''}`)) {
+      missed.push(`${ex.exam_name} (${ex.conducting_body})`);
+    }
+  }
+  assert.deepEqual(missed, [], `Northeast/UT exams must never default to All India:\n${missed.join('\n')}`);
+
+  // Specific regression cases from QA screenshots
+  const manipurElig = checkEligibility(UTTARAKHAND_PROFILE, {
+    exam_name: 'Contract Lecturers/GTs',
+    conducting_body: 'Department of Education, Manipur',
+    career_track: 'TEACHING',
+    min_qualification: 'graduate',
+  });
+  assert.equal(manipurElig.eligible, false, 'Manipur exam must be rejected for Uttarakhand domicile');
+
+  const mizoramElig = checkEligibility(UTTARAKHAND_PROFILE, {
+    exam_name: 'Mizoram High Court',
+    conducting_body: 'MZJS',
+    career_track: 'JUDICIARY',
+    min_qualification: 'graduate',
+  });
+  assert.equal(mizoramElig.eligible, false, 'Mizoram High Court must be rejected for Uttarakhand domicile');
+});
+
 test('Bug 9: POST /api/profile/recommend excludes other-state metros and diversifies beyond METRO', async () => {
   let statusCode = 0;
   let payload = null;
