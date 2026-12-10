@@ -119,10 +119,11 @@ test('buildAlignedBooksForExam strips non-existent Central GS and zero-chapter r
   assert.deepEqual(books.map((b) => b.displayTitle), ['GS & GK']);
 });
 
-test('StudyMaterialsPage.jsx delegates to buildAlignedBooksForExam, resolves legacy IDs, and never fabricates standardCore', () => {
+test('StudyMaterialsPage.jsx delegates to buildAlignedBooksForExam, resolves legacy IDs, matches exact exam UUID before name fallback, and never fabricates standardCore', () => {
   const src = read('src/pages/StudyMaterialsPage.jsx');
   assert.match(src, /buildAlignedBooksForExam/);
   assert.match(src, /lc_exam_legacy_map/);
+  assert.match(src, /data\.find\(\(e\) => String\(e\.id\)\.toLowerCase\(\) === targetId\)/, 'Must match exact exam UUID before name fallback so Puducherry never hijacks Ladakh');
   assert.doesNotMatch(src, /const standardCore\s*=/, 'Must not fabricate unmapped standardCore books');
   assert.doesNotMatch(src, /generalGSRow.*&&\s*isStateOrUt/, 'Must not hide GS & GK on Central exams');
 });

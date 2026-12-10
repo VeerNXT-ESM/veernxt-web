@@ -292,16 +292,14 @@ export default function StudyMaterialsPage() {
             .replace(/['"‘’“”]/g, "'")
             .trim();
 
-          let found = data.find((e) => {
-            const eNameNorm = e.name.toLowerCase().replace(/['"‘’“”]/g, "'").trim();
-            return (
-              (targetId && String(e.id).toLowerCase() === targetId) ||
-              (targetName && eNameNorm === targetName) ||
-              (targetName && (eNameNorm.includes(targetName) || targetName.includes(eNameNorm)))
-            );
-          });
+          // 1. ALWAYS match by exact exam UUID first! Never let a same-named exam from
+          //    another State/UT (e.g. Puducherry vs Ladakh "Combined Graduate / Administrative Recruitment")
+          //    hijack the lookup via name matching when an exact exam ID is present.
+          let found = targetId
+            ? data.find((e) => String(e.id).toLowerCase() === targetId)
+            : null;
 
-          // If targetId belongs to a different category than categoryParam, fetch that exam directly
+          // 2. If targetId is a valid UUID from another category, fetch that exact exam directly
           if (!found && targetId && UUID_RE.test(targetId)) {
             try {
               const { data: directExam } = await supabase
@@ -314,6 +312,14 @@ export default function StudyMaterialsPage() {
                 if (!cancelled) setCategoryExams((prev) => (prev.some((x) => x.id === directExam.id) ? prev : [directExam, ...prev]));
               }
             } catch { /* ignore */ }
+          }
+
+          // 3. Only fall back to name matching when no exact ID match was found
+          if (!found && targetName) {
+            found = data.find((e) => {
+              const eNameNorm = e.name.toLowerCase().replace(/['"‘’“”]/g, "'").trim();
+              return eNameNorm === targetName || eNameNorm.includes(targetName) || targetName.includes(eNameNorm);
+            });
           }
 
           if (found) {
