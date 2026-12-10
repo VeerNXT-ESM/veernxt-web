@@ -160,7 +160,74 @@ function classifyBookVisuals(rawTitle, examStateName = '') {
  *  - Exact Admin Portal `resources.title` is used as the card displayTitle.
  *  - Duplicate mappings of the exact same title collapse to 1 entry (preferring Published & max chapters).
  */
-export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '' } = {}) {
+const STATE_BOOK_PATTERNS = [
+  { state: 'uttar pradesh', re: /uttar\s*pradesh|\bup\s*gs\b/i },
+  { state: 'west bengal', re: /west\s*bengal|\bwb\s*gs\b/i },
+  { state: 'bihar', re: /\bbihar\b/i },
+  { state: 'rajasthan', re: /\brajasthan\b/i },
+  { state: 'punjab', re: /\bpunjab\b/i },
+  { state: 'haryana', re: /\bharyana\b/i },
+  { state: 'gujarat', re: /\bgujarat\b/i },
+  { state: 'maharashtra', re: /\bmaharashtra\b/i },
+  { state: 'madhya pradesh', re: /madhya\s*pradesh|\bmp\s*gs\b/i },
+  { state: 'tamil nadu', re: /tamil\s*nadu|\btamilnadu\b/i },
+  { state: 'karnataka', re: /\bkarnataka\b/i },
+  { state: 'kerala', re: /\bkerala\b/i },
+  { state: 'andhra pradesh', re: /andhra\s*pradesh|\bandhra\b/i },
+  { state: 'telangana', re: /\btelangana\b/i },
+  { state: 'odisha', re: /\bodisha\b|\borissa\b/i },
+  { state: 'jharkhand', re: /\bjharkhand\b/i },
+  { state: 'chhattisgarh', re: /\bchhattisgarh\b/i },
+  { state: 'assam', re: /\bassam\b/i },
+  { state: 'himachal pradesh', re: /himachal/i },
+  { state: 'uttarakhand', re: /\buttarakhand\b|\buttaranchal\b/i },
+  { state: 'delhi', re: /\bdelhi\b/i },
+  { state: 'jammu & kashmir', re: /jammu|kashmir/i },
+  { state: 'ladakh', re: /\bladakh\b/i },
+  { state: 'goa', re: /\bgoa\b/i },
+  { state: 'chandigarh', re: /\bchandigarh\b/i },
+  { state: 'puducherry', re: /puducherry|pondicherry/i },
+  { state: 'lakshadweep', re: /\blakshadweep\b/i },
+  { state: 'andaman & nicobar', re: /\bandaman\b|\bnicobar\b/i },
+  { state: 'daman & diu', re: /daman|diu|dadra|nagar\s*haveli/i },
+  { state: 'manipur', re: /\bmanipur\b/i },
+  { state: 'mizoram', re: /\bmizoram\b/i },
+  { state: 'meghalaya', re: /\bmeghalaya\b/i },
+  { state: 'tripura', re: /\btripura\b/i },
+  { state: 'nagaland', re: /\bnagaland\b/i },
+  { state: 'arunachal pradesh', re: /arunachal/i },
+  { state: 'sikkim', re: /\bsikkim\b/i },
+];
+
+export function detectRegionInText(text) {
+  const s = String(text || '');
+  if (!s.trim()) return null;
+  for (const { state, re } of STATE_BOOK_PATTERNS) {
+    if (re.test(s)) return state;
+  }
+  return null;
+}
+
+/**
+ * Returns false if a book/resource title is clearly specific to a DIFFERENT Indian State/UT
+ * than the exam's region (e.g. "Puducherry GS" under a "Ladakh" exam, or "Bihar GS" under a Central exam).
+ * Generic subject books ("GS & GK", "Mathematics", "Reasoning", "ENGLISH", etc.) always return true.
+ */
+export function isResourceRegionCompatible(resourceTitle, examRegionName = '', examName = '') {
+  const bookRegion = detectRegionInText(resourceTitle);
+  if (!bookRegion) return true; // Generic / All-India subject book
+
+  const rawRegion = String(examRegionName || '').trim();
+  const isCentral = /^(central|all\s*india|national)$/i.test(rawRegion);
+  const examRegion = isCentral ? null : (detectRegionInText(rawRegion) || detectRegionInText(examName));
+
+  // Central exams (no state/UT region) should never show a state/UT-specific GS book
+  if (isCentral || (!examRegion && !rawRegion)) return false;
+  if (!examRegion) return true;
+  return bookRegion === examRegion;
+}
+
+export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '', examName = '' } = {}) {
   if (!Array.isArray(mappedRows) || mappedRows.length === 0) return [];
 
   // Deduplicate exact same resource titles (e.g. duplicate "Uttarakhand GS" map rows),
@@ -171,6 +238,7 @@ export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '' }
     if (!title) continue;
     if (NON_EXISTENT_CENTRAL_GS_RE.test(title)) continue;
     if (r.chapter_count != null && Number(r.chapter_count) <= 0) continue;
+    if ((examStateName || examName) && !isResourceRegionCompatible(title, examStateName, examName)) continue;
 
     const key = title.toLowerCase().replace(/\s+/g, ' ');
     const prev = bestByTitle.get(key);

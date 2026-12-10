@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildAlignedBooksForExam } from '../src/lib/studyMaterialsAlign.js';
+import { buildAlignedBooksForExam, isResourceRegionCompatible } from '../src/lib/studyMaterialsAlign.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -125,6 +125,33 @@ test('StudyMaterialsPage.jsx delegates to buildAlignedBooksForExam, resolves leg
   assert.match(src, /lc_exam_legacy_map/);
   assert.doesNotMatch(src, /const standardCore\s*=/, 'Must not fabricate unmapped standardCore books');
   assert.doesNotMatch(src, /generalGSRow.*&&\s*isStateOrUt/, 'Must not hide GS & GK on Central exams');
+});
+
+test('Cross-state and cross-UT book contamination guard (Ladakh never shows Puducherry GS, Central never shows Bihar GS)', () => {
+  // Ladakh exam (e.g. Motor Vehicle Inspector / Staff, Technical Staff)
+  assert.equal(isResourceRegionCompatible('Puducherry GS', 'Ladakh', 'Motor Vehicle Inspector / Staff'), false);
+  assert.equal(isResourceRegionCompatible('Ladakh GS', 'Ladakh', 'Motor Vehicle Inspector / Staff'), true);
+  assert.equal(isResourceRegionCompatible('GS & GK', 'Ladakh', 'Motor Vehicle Inspector / Staff'), true);
+  assert.equal(isResourceRegionCompatible('Mathematics', 'Ladakh', 'Technical Staff'), true);
+
+  // Manipur exam must not show Goa/Gujarat/Kerala GS; Arunachal must not show Andhra Pradesh GS
+  assert.equal(isResourceRegionCompatible('Goa GS', 'Manipur', 'Manipur Police'), false);
+  assert.equal(isResourceRegionCompatible('Andhra Pradesh GS', 'Arunachal Pradesh', 'APPSC'), false);
+
+  // Central exam must not show state GS books like Bihar GS or Assam GS
+  assert.equal(isResourceRegionCompatible('Bihar GS', 'Central', 'SSC CGL'), false);
+  assert.equal(isResourceRegionCompatible('GS & GK', 'Central', 'SSC CGL'), true);
+
+  // End-to-end buildAlignedBooksForExam drops Puducherry GS for Ladakh
+  const ladakhBooks = buildAlignedBooksForExam(
+    [
+      { resource_id: 'l-1', title: 'Ladakh GS', chapter_count: 15, status: 'Published' },
+      { resource_id: 'p-1', title: 'Puducherry GS', chapter_count: 13, status: 'Published' },
+      { resource_id: 'g-1', title: 'GS & GK', chapter_count: 66, status: 'Published' },
+    ],
+    { examStateName: 'Ladakh', examName: 'Motor Vehicle Inspector / Staff' },
+  );
+  assert.deepEqual(ladakhBooks.map((b) => b.displayTitle), ['Ladakh GS', 'GS & GK']);
 });
 
 test('SecureReader.jsx enables Scroll/Normal/Traditional reading modes for Exam Intro docs and supports fullscreen scrolling', () => {

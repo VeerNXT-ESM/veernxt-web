@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import axios from 'axios';
 import { supabase } from '../lib/supabase';
 import { MIN_PLAYABLE_QUESTIONS } from '../lib/quizQuality';
+import { isResourceRegionCompatible } from '../lib/studyMaterialsAlign';
 import {
   Award, Target, Briefcase, MapPin, ExternalLink, Crown,
   FileText, PlayCircle, Sparkles, ArrowRight, RefreshCw,
@@ -125,6 +126,7 @@ const ExamPrepSection = ({ exam }) => {
           const seen = new Set();
           return (rows || []).filter((r) => {
             if (!r || isIntroDoc(r) || isNonExistentCentralGS(r)) return false;
+            if (!isResourceRegionCompatible(r.title, exam.state_ut || (exam.level === 'central' ? 'Central' : ''), exam.exam_name)) return false;
             const key = r.resource_id || r.id || (r.title || '').toLowerCase();
             if (seen.has(key)) return false;
             seen.add(key);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { MIN_PLAYABLE_QUESTIONS } from '../lib/quizQuality';
+import { isResourceRegionCompatible } from '../lib/studyMaterialsAlign';
 
 const TRACKABLE_CATEGORIES = ['Guide', 'Precis', 'PYQ'];
 
@@ -327,7 +328,7 @@ export async function getExamResourceCount(examId, examName) {
  * Introduction card manages, rather than the ambiguous multi-row Intro
  * category in the resource-mapping chain above.
  */
-export function useExamContent(examName, careerTrack, examId) {
+export function useExamContent(examName, careerTrack, examId, examRegionName = '') {
   const navigate = useNavigate();
   const [byCategory, setByCategory] = useState(() => groupByCategory([]));
   const [quizzes, setQuizzes] = useState([]);
@@ -339,7 +340,7 @@ export function useExamContent(examName, careerTrack, examId) {
   useEffect(() => {
     if (!examName) return;
     let mounted = true;
-    const cacheKey = `${examId || ''}::${examName}::${careerTrack || ''}`;
+    const cacheKey = `${examId || ''}::${examName}::${careerTrack || ''}::${examRegionName || ''}`;
     const cached = EXAM_CONTENT_CACHE.get(cacheKey);
     if (cached && Date.now() - cached.ts < EXAM_CACHE_TTL_MS) {
       setByCategory(cached.grouped);
@@ -359,7 +360,7 @@ export function useExamContent(examName, careerTrack, examId) {
         const resolvedUuid = examId ? await resolveLcExamUuid(examId) : null;
 
         // Fetch mapped resources, quizzes, intro, and user read history in parallel
-        const [mappedResult, quizRows, introData, completedIds] = await Promise.all([
+        const [mappedResult, quizRows, introData, completedIds, regionFromDb] = await Promise.all([
           resolvedUuid ? fetchMappedResources(resolvedUuid) : Promise.resolve({ resources: [], mappedCategories: new Set() }),
           fetchQuizzesForExam(examName, careerTrack, resolvedUuid || examId),
           resolvedUuid ? fetchExamIntro(resolvedUuid) : Promise.resolve(null),
@@ -377,7 +378,12 @@ export function useExamContent(examName, careerTrack, examId) {
               return new Set();
             }
           })(),
+          (!examRegionName && resolvedUuid)
+            ? supabase.from('lc_exams').select('region:lc_regions(name, level)').eq('id', resolvedUuid).maybeSingle().then((r) => r.data?.region?.name || '').catch(() => '')
+            : Promise.resolve(examRegionName),
         ]);
+
+        const effectiveRegion = examRegionName || regionFromDb || '';
 
         // Only run slow exam-name fallback if neither Guide nor Precis was mapped in lc_exam_resource_map
         // (avoids 3 sequential full-table ilike scans just because PYQ is not stored in lc_exam_resource_map)
@@ -389,7 +395,13 @@ export function useExamContent(examName, careerTrack, examId) {
         const rawResources = [
           ...mappedResult.resources,
           ...fallbackResources.filter((r) => uncoveredCategories.some((c) => c.toLowerCase() === (r.category || '').toLowerCase().trim())),
-        ];
+        ].filter((r) => {
+          // Always filter out other states'/UTs' GS books (e.g. Puducherry GS under a Ladakh exam)
+          if (effectiveRegion || examName) {
+            return isResourceRegionCompatible(r.title, effectiveRegion, examName);
+          }
+          return true;
+        });
         const resources = await upgradeToCanonicalFormat(rawResources);
 
         if (!mounted) return;
@@ -417,7 +429,7 @@ export function useExamContent(examName, careerTrack, examId) {
     })();
 
     return () => { mounted = false; };
-  }, [examName, careerTrack, examId]);
+  }, [examName, careerTrack, examId, examRegionName]);
 
   const markAsCompleted = async (resourceId, subjectKey, completed = true) => {
     const { data: { session } } = await supabase.auth.getSession();

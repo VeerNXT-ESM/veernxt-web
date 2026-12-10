@@ -436,12 +436,13 @@ export default function StudyMaterialsPage() {
   const booksWithCombinations = useMemo(() => {
     const aligned = buildAlignedBooksForExam(examLinkedRows, {
       examStateName: selectedExam?.region?.name || '',
+      examName: selectedExam?.name || '',
     });
     return aligned.map((book, idx) => ({
       ...book,
       combo: getRandomCombination(idx),
     }));
-  }, [examLinkedRows, selectedExam?.region?.name]);
+  }, [examLinkedRows, selectedExam?.region?.name, selectedExam?.name]);
 
   const checkScroll = () => {
     if (booksScrollRef.current) {
