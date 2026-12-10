@@ -211,9 +211,11 @@ test('Bug 1, 3, 4, 5, 6, 10: structural guards for Study Guides, Central GS, Boo
   assert.match(prSrc, /className=\{activeTab === 'jobs' \? 'pr-btn-gold' : 'pr-btn-glass'\}/);
   assert.match(prSrc, /className=\{activeTab === 'exams' \? 'pr-btn-gold' : 'pr-btn-glass'\}/);
 
-  // Bug 3: StudyMaterialsPage never treats Central as a state name
+  // Bug 3: StudyMaterialsPage delegates to buildAlignedBooksForExam which never synthesizes Central GS
   const smpSrc = read('src/pages/StudyMaterialsPage.jsx');
-  assert.match(smpSrc, /\^\(central\|all\\s\*india\|national\)\$/i);
+  const alignSrc = read('src/lib/studyMaterialsAlign.js');
+  assert.match(smpSrc, /buildAlignedBooksForExam/);
+  assert.match(alignSrc, /NON_EXISTENT_CENTRAL_GS_RE/);
 
   // Bug 4: PaginatedReader prepends interactive Book Index / Table of Contents
   const readerSrc = read('src/components/book/reader/PaginatedReader.jsx');

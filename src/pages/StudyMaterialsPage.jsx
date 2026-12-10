@@ -39,6 +39,7 @@ import '../components/book/Book3D.css';
 import { resolveSubjectForTitle, getFamilyHex } from '../lib/thumbnailTaxonomy';
 import { useThumbnails } from '../lib/thumbnailStore';
 import { getBookCoverUrl } from '../lib/bookCatalogCovers';
+import { buildAlignedBooksForExam } from '../lib/studyMaterialsAlign';
 import './StudyMaterialsPage.css';
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -271,13 +272,27 @@ export default function StudyMaterialsPage() {
         if (!cancelled && data && data.length > 0) {
           setCategoryExams(data);
 
-          const targetId = (examParam || '').toLowerCase().trim();
+          let targetId = (examParam || '').toLowerCase().trim();
+          const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          if (targetId && !UUID_RE.test(targetId) && /^[a-z]+-[0-9a-f]{6,}$/i.test(targetId)) {
+            try {
+              const { data: legacyRow } = await supabase
+                .from('lc_exam_legacy_map')
+                .select('lc_exam_id')
+                .eq('legacy_exam_id', examParam)
+                .limit(1)
+                .maybeSingle();
+              if (legacyRow?.lc_exam_id) {
+                targetId = String(legacyRow.lc_exam_id).toLowerCase();
+              }
+            } catch { /* ignore */ }
+          }
           const targetName = (examNameParam || examParam || '')
             .toLowerCase()
             .replace(/['"‘’“”]/g, "'")
             .trim();
 
-          const found = data.find((e) => {
+          let found = data.find((e) => {
             const eNameNorm = e.name.toLowerCase().replace(/['"‘’“”]/g, "'").trim();
             return (
               (targetId && String(e.id).toLowerCase() === targetId) ||
@@ -285,6 +300,21 @@ export default function StudyMaterialsPage() {
               (targetName && (eNameNorm.includes(targetName) || targetName.includes(eNameNorm)))
             );
           });
+
+          // If targetId belongs to a different category than categoryParam, fetch that exam directly
+          if (!found && targetId && UUID_RE.test(targetId)) {
+            try {
+              const { data: directExam } = await supabase
+                .from('lc_exams')
+                .select('id, name, category, region:lc_regions(name, level)')
+                .eq('id', targetId)
+                .maybeSingle();
+              if (directExam) {
+                found = directExam;
+                if (!cancelled) setCategoryExams((prev) => (prev.some((x) => x.id === directExam.id) ? prev : [directExam, ...prev]));
+              }
+            } catch { /* ignore */ }
+          }
 
           if (found) {
             setSelectedExam(found);
@@ -351,20 +381,30 @@ export default function StudyMaterialsPage() {
       try {
         const catFilter = isGuide ? 'Guide' : 'Precis';
         const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        if (!UUID_RE.test(selectedExam.id)) {
-          if (!cancelled) setExamLinkedRows([]);
-          return;
+        let resolvedExamId = selectedExam.id;
+        if (!UUID_RE.test(resolvedExamId)) {
+          const { data: legacyRow } = await supabase
+            .from('lc_exam_legacy_map')
+            .select('lc_exam_id')
+            .eq('legacy_exam_id', resolvedExamId)
+            .limit(1)
+            .maybeSingle();
+          resolvedExamId = legacyRow?.lc_exam_id || null;
+          if (!resolvedExamId) {
+            if (!cancelled) setExamLinkedRows([]);
+            return;
+          }
         }
         const { data: mappings } = await supabase
           .from('lc_exam_resource_map')
           .select('resource_id, category')
-          .eq('exam_id', selectedExam.id)
+          .eq('exam_id', resolvedExamId)
           .eq('category', catFilter);
 
         if (cancelled) return;
         let resRows = [];
         if (mappings && mappings.length > 0) {
-          const resIds = mappings.map((m) => m.resource_id).filter(Boolean);
+          const resIds = [...new Set(mappings.map((m) => m.resource_id).filter(Boolean))];
           const { data: fetchedRows } = await supabase
             .from('resources')
             .select('resource_id, title, category, format, chapter_count, status')
@@ -379,33 +419,6 @@ export default function StudyMaterialsPage() {
           }
         }
 
-        // Guarantee state-specific GS book is present for State / UT exams
-        const stateRegex = /(Rajasthan|Madhya Pradesh|Maharashtra|Gujarat|Haryana|Himachal Pradesh|Himachal|Punjab|Odisha|West Bengal|Uttar Pradesh|Bihar|Jharkhand|Chhattisgarh|Assam|Karnataka|Kerala|Tamil Nadu|TamilNadu|Andhra Pradesh|Andhra|Telangana|Arunachal Pradesh|Arunachal|Delhi|Jammu & Kashmir|Jammu|Ladakh|Uttarakhand|Goa|Chandigarh|Puducherry|Lakshadweep|Manipur|Meghalaya|Mizoram|Tripura)/i;
-        const rawRegionName = selectedExam?.region?.name || '';
-        const detState =
-          (rawRegionName && !/^(central|all\s*india|national)$/i.test(rawRegionName.trim()) ? rawRegionName : '') ||
-          (selectedExam?.name ? selectedExam.name.match(stateRegex)?.[1] : '') ||
-          '';
-        const isStExam = (selectedExam?.region?.level === 'state' || selectedExam?.region?.level === 'ut') && Boolean(detState);
-
-        if (isStExam && detState) {
-          const hasStateGS = resRows.some((r) => {
-            const t = (r.title || '').toLowerCase();
-            return t.includes(detState.toLowerCase()) && (t.includes('gs') || t.includes('gk'));
-          });
-          if (!hasStateGS) {
-            const { data: stGsRows } = await supabase
-              .from('resources')
-              .select('resource_id, title, category, format, chapter_count, status')
-              .ilike('title', `%${detState}%GS%`)
-              .eq('format', 'blocks')
-              .limit(1);
-            if (stGsRows && stGsRows.length > 0) {
-              resRows.unshift(stGsRows[0]);
-            }
-          }
-        }
-
         if (!cancelled) {
           setExamLinkedRows(resRows);
         }
@@ -417,299 +430,18 @@ export default function StudyMaterialsPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedExam?.id, selectedExam?.region, selectedExam?.name, isGuide]);
+  }, [selectedExam?.id, isGuide]);
 
-  // Dynamically build book cards for the exam
+  // Build book cards 1:1 from Admin Portal's lc_exam_resource_map mappings (no fake/fabricated books)
   const booksWithCombinations = useMemo(() => {
-    const stateRegex = /(Rajasthan|Madhya Pradesh|Maharashtra|Gujarat|Haryana|Himachal Pradesh|Himachal|Punjab|Odisha|West Bengal|Uttar Pradesh|Bihar|Jharkhand|Chhattisgarh|Assam|Karnataka|Kerala|Tamil Nadu|TamilNadu|Andhra Pradesh|Andhra|Telangana|Arunachal Pradesh|Arunachal|Delhi|Jammu & Kashmir|Jammu|Ladakh|Uttarakhand|Goa|Chandigarh|Puducherry|Lakshadweep|Manipur|Meghalaya|Mizoram|Tripura)/i;
-    const rawRegionName = selectedExam?.region?.name || '';
-    const detectedState =
-      (rawRegionName && !/^(central|all\s*india|national)$/i.test(rawRegionName.trim()) ? rawRegionName : '') ||
-      (selectedExam?.name ? selectedExam.name.match(stateRegex)?.[1] : '') ||
-      '';
-    const isStateOrUt =
-      (selectedExam?.region?.level === 'state' || selectedExam?.region?.level === 'ut' || !!detectedState) &&
-      !!detectedState;
-
-    // If we have linked rows from the database, build distinct books
-    if (examLinkedRows && examLinkedRows.length > 0) {
-      const items = [];
-      const seenSubjects = new Set();
-
-      // Separate state GS, general GS, and other subjects
-      let stateGSRow = null;
-      let generalGSRow = null;
-      const otherRows = [];
-
-      for (const r of examLinkedRows) {
-        const t = (r.title || '').toLowerCase();
-        const isGeneralGS = /^(gs & gk|general knowledge|2026 gk-gs|ssc complete gk|general awareness|rrb complete gk|general science)/i.test(t);
-        const isStateGS =
-          !isGeneralGS &&
-          (stateRegex.test(t) || /(si|constable|police)/i.test(t)) &&
-          /(gs|gk|book|si|constable|guide)/i.test(t);
-
-        if (isStateGS && !stateGSRow) {
-          stateGSRow = r;
-        } else if (isGeneralGS && !generalGSRow) {
-          generalGSRow = r;
-        } else {
-          otherRows.push(r);
-        }
-      }
-
-      // 1. State-specific GS Book (if State/UT exam or state book mapped — never synthesize "Central GS")
-      if ((stateGSRow || (isStateOrUt && detectedState))) {
-        const stName = detectedState || (stateGSRow?.title ? stateGSRow.title.replace(/gs|book|si|constable|guide/gi, '').trim() : '');
-        if (stName && !/^(central|all\s*india|national|state)$/i.test(stName.trim())) {
-        const stSlug = stName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        const stCover = getBookCoverUrl(stateGSRow?.title || `${stSlug}-gs`, stName);
-        items.push({
-          id: `book-state-gs-${stSlug}`,
-          slug: `${stSlug}-gs`,
-          subjectKey: 'general_studies',
-          subjectLabel: `${stName} General Studies`,
-          titleSuffix: `${stName} GS`,
-          displayTitle: `${stName} General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-          shortCoverTitle: `${stName} GS`,
-          spineTitle: `${stName.toUpperCase()} GS`,
-          thumbnail: stCover || '/thumbnails/General Knowledge.webp',
-          customCover: stCover,
-          hasCustomCover: !!stCover,
-          resourceId: stateGSRow?.resource_id || null,
-          isBestSeller: true,
-          spineColor: '#064e3b',
-        });
-        seenSubjects.add('state-gs');
-        }
-      }
-
-      // 2. General GS & GK Book (only include when an actual resource with content exists)
-      if (generalGSRow && Number(generalGSRow.chapter_count || 0) > 0 && isStateOrUt) {
-        const genCover = '/thumbnails/books/gs-gk-complete-guide.webp';
-        items.push({
-          id: 'book-general-gs-gk',
-          slug: 'gs-gk',
-          subjectKey: 'gk_general_awareness',
-          subjectLabel: 'GK & General Studies',
-          titleSuffix: 'General Studies & GK',
-          displayTitle: `All-India General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-          shortCoverTitle: `General Studies & GK`,
-          spineTitle: 'GENERAL STUDIES & GK',
-          thumbnail: genCover,
-          customCover: genCover,
-          hasCustomCover: true,
-          resourceId: generalGSRow?.resource_id || null,
-          isBestSeller: true,
-          spineColor: '#78350f',
-        });
-        seenSubjects.add('general-gs');
-      }
-
-      // 3. Process remaining mapped rows (Math, Reasoning, English, Hindi, Computer, etc.)
-      for (const r of otherRows) {
-        const t = (r.title || '').toLowerCase();
-        let subKey = '';
-        let slug = '';
-        let titleSuffix = '';
-        let spineTitle = '';
-        let spineColor = '#1e3a8a';
-
-        if (t.includes('english')) {
-          subKey = 'english';
-          slug = 'english';
-          titleSuffix = 'English';
-          spineTitle = 'ENGLISH LANGUAGE';
-          spineColor = '#1e3a8a';
-        } else if (t.includes('math') || t.includes('quant')) {
-          subKey = 'mathematics';
-          slug = 'mathematics';
-          titleSuffix = 'Mathematics & Quant';
-          spineTitle = 'MATHEMATICS & QUANT';
-          spineColor = '#b45309';
-        } else if (t.includes('reasoning')) {
-          subKey = 'reasoning';
-          slug = 'reasoning';
-          titleSuffix = 'Reasoning';
-          spineTitle = 'REASONING';
-          spineColor = '#991b1b';
-        } else if (t.includes('hindi')) {
-          subKey = 'hindi';
-          slug = 'hindi';
-          titleSuffix = 'Hindi Language';
-          spineTitle = 'HINDI';
-          spineColor = '#7c3aed';
-        } else if (t.includes('computer')) {
-          subKey = 'computer';
-          slug = 'computer-science';
-          titleSuffix = 'Computer Science';
-          spineTitle = 'COMPUTER SCIENCE';
-          spineColor = '#0891b2';
-        } else if (t.includes('descriptive') || t.includes('essay')) {
-          subKey = 'descriptive_writing';
-          slug = 'descriptive-writing';
-          titleSuffix = 'Descriptive Writing';
-          spineTitle = 'DESCRIPTIVE WRITING';
-          spineColor = '#065f46';
-        } else {
-          subKey = r.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          slug = subKey;
-          titleSuffix = r.title;
-          spineTitle = r.title.length > 24 ? r.title.slice(0, 24).trim().toUpperCase() : r.title.toUpperCase();
-          spineColor = '#065f46';
-        }
-
-        if (seenSubjects.has(subKey)) continue;
-        seenSubjects.add(subKey);
-
-        const customCover = getBookCoverUrl(slug) || getBookCoverUrl(r.title);
-        items.push({
-          id: `book-${slug}-${r.resource_id}`,
-          slug,
-          subjectKey: subKey,
-          subjectLabel: titleSuffix,
-          titleSuffix,
-          displayTitle: `${currentExamShortName} ${titleSuffix} ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-          shortCoverTitle: `${titleSuffix} ${isGuide ? 'Guide' : 'Précis'}`,
-          spineTitle,
-          thumbnail: customCover || `/thumbnails/${subKey.charAt(0).toUpperCase() + subKey.slice(1)}.webp`,
-          customCover,
-          hasCustomCover: !!customCover,
-          resourceId: r.resource_id,
-          isBestSeller: false,
-          spineColor,
-        });
-      }
-
-      // If any of standard core subjects (Math, Reasoning, English) weren't in linked rows, keep core available
-      const standardCore = [
-        { slug: 'mathematics', label: 'Mathematics & Quant', spine: 'MATHEMATICS & QUANT', key: 'mathematics', color: '#b45309' },
-        { slug: 'reasoning', label: 'Reasoning Ability', spine: 'REASONING', key: 'reasoning', color: '#991b1b' },
-        { slug: 'english', label: 'English Language', spine: 'ENGLISH LANGUAGE', key: 'english', color: '#1e3a8a' },
-      ];
-      for (const core of standardCore) {
-        if (!seenSubjects.has(core.key)) {
-          seenSubjects.add(core.key);
-          const customCover = getBookCoverUrl(core.slug);
-          items.push({
-            id: `book-${core.slug}`,
-            slug: core.slug,
-            subjectKey: core.key,
-            subjectLabel: core.label,
-            titleSuffix: core.label,
-            displayTitle: `${currentExamShortName} ${core.label} ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-            shortCoverTitle: `${core.label}`,
-            spineTitle: core.spine,
-            thumbnail: customCover || `/thumbnails/${core.slug.charAt(0).toUpperCase() + core.slug.slice(1)}.webp`,
-            customCover,
-            hasCustomCover: !!customCover,
-            resourceId: null,
-            isBestSeller: false,
-            spineColor: core.color,
-          });
-        }
-      }
-
-      return items.map((book, idx) => ({
-        ...book,
-        combo: getRandomCombination(idx),
-      }));
-    }
-
-    // Fallback: If no linked rows yet, generate base catalog with State GS if State exam
-    const baseList = [];
-    if (isStateOrUt && detectedState) {
-      const stSlug = detectedState.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      const stCover = getBookCoverUrl(stSlug, detectedState);
-      baseList.push({
-        id: `b-state-gs-${stSlug}`,
-        slug: `${stSlug}-gs`,
-        subjectKey: 'general_studies',
-        subjectLabel: `${detectedState} General Studies`,
-        titleSuffix: `${detectedState} GS`,
-        displayTitle: `${detectedState} General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-        shortCoverTitle: `${detectedState} GS`,
-        spineTitle: `${detectedState.toUpperCase()} GS`,
-        thumbnail: stCover || '/thumbnails/General Knowledge.webp',
-        customCover: stCover,
-        hasCustomCover: !!stCover,
-        isBestSeller: true,
-        spineColor: '#064e3b',
-      });
-    }
-
-    if (isStateOrUt) {
-      baseList.push({
-        id: 'b-gk-gs',
-        slug: 'gs-gk',
-        subjectKey: 'gk_general_awareness',
-        subjectLabel: 'GK & General Studies',
-        titleSuffix: 'General Studies & GK',
-        displayTitle: `All-India General Studies & GK ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-        shortCoverTitle: 'General Studies & GK',
-        spineTitle: 'GENERAL STUDIES & GK',
-        thumbnail: '/thumbnails/books/gs-gk-complete-guide.webp',
-        customCover: '/thumbnails/books/gs-gk-complete-guide.webp',
-        hasCustomCover: true,
-        isBestSeller: true,
-        spineColor: '#78350f',
-      });
-    }
-
-    baseList.push(
-      {
-        id: 'b-english',
-        slug: 'english',
-        subjectKey: 'english',
-        subjectLabel: 'English',
-        titleSuffix: 'English',
-        displayTitle: `${currentExamShortName} English Language ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-        shortCoverTitle: 'English Language',
-        spineTitle: 'ENGLISH LANGUAGE',
-        thumbnail: '/thumbnails/English.webp',
-        customCover: '/thumbnails/books/english.webp',
-        hasCustomCover: true,
-        isBestSeller: false,
-        spineColor: '#1e3a8a',
-      },
-      {
-        id: 'b-maths',
-        slug: 'mathematics',
-        subjectKey: 'mathematics',
-        subjectLabel: 'Quantitative Aptitude',
-        titleSuffix: 'Mathematics & Quant',
-        displayTitle: `${currentExamShortName} Mathematics & Quant ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-        shortCoverTitle: 'Mathematics & Quant',
-        spineTitle: 'MATHEMATICS & QUANT',
-        thumbnail: '/thumbnails/Mathematics.webp',
-        customCover: '/thumbnails/books/mathematics.webp',
-        hasCustomCover: true,
-        isBestSeller: false,
-        spineColor: '#b45309',
-      },
-      {
-        id: 'b-reasoning',
-        slug: 'reasoning',
-        subjectKey: 'reasoning',
-        subjectLabel: 'Reasoning Ability',
-        titleSuffix: 'Reasoning',
-        displayTitle: `${currentExamShortName} Reasoning Ability ${isGuide ? 'Guidebook' : 'Précis'} 2026`,
-        shortCoverTitle: 'Reasoning Ability',
-        spineTitle: 'REASONING',
-        thumbnail: '/thumbnails/Reasoning.webp',
-        customCover: '/thumbnails/books/reasoning.webp',
-        hasCustomCover: true,
-        isBestSeller: false,
-        spineColor: '#991b1b',
-      }
-    );
-
-    return baseList.map((book, idx) => ({
+    const aligned = buildAlignedBooksForExam(examLinkedRows, {
+      examStateName: selectedExam?.region?.name || '',
+    });
+    return aligned.map((book, idx) => ({
       ...book,
       combo: getRandomCombination(idx),
-      resourceId: null,
     }));
-  }, [currentExamShortName, isGuide, examLinkedRows, selectedExam]);
+  }, [examLinkedRows, selectedExam?.region?.name]);
 
   const checkScroll = () => {
     if (booksScrollRef.current) {

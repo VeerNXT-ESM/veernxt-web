@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { buildAlignedBooksForExam } from '../src/lib/studyMaterialsAlign.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+/**
+ * Generic Admin <-> User book parity checker.
+ * Given any exam's Admin Portal mapped rows (from lc_exam_resource_map -> resources),
+ * asserts that the User Portal book list matches Admin 1:1 in titles, resourceIds,
+ * and count (with zero fabricated books and zero silently dropped books).
+ */
+function assertAdminUserBookParity({ examName, examStateName, adminRows }) {
+  const userBooks = buildAlignedBooksForExam(adminRows, { examStateName });
+
+  // Expected distinct valid titles from Admin Portal
+  const expectedTitles = new Set(
+    adminRows
+      .filter((r) => r?.title && Number(r.chapter_count || 0) > 0 && !/\bcentral\s*(gs|general\s*studies)\b/i.test(r.title))
+      .map((r) => r.title.trim()),
+  );
+
+  const actualTitles = new Set(userBooks.map((b) => b.displayTitle));
+
+  assert.deepEqual(
+    actualTitles,
+    expectedTitles,
+    `[${examName}] User Portal book titles must match Admin Portal 1:1`,
+  );
+  assert.equal(
+    userBooks.length,
+    expectedTitles.size,
+    `[${examName}] User Portal must have no duplicate cards`,
+  );
+  for (const book of userBooks) {
+    assert.ok(book.resourceId, `[${examName}] Book "${book.displayTitle}" must have a real resourceId (never fabricated null)`);
+    assert.ok(book.thumbnail, `[${examName}] Book "${book.displayTitle}" must have a cover/thumbnail`);
+  }
+
+  return userBooks;
+}
+
+test('Generic Admin-User book parity across Central, State, and UT exams', () => {
+  const scenarios = [
+    {
+      examName: 'SSC GD Constable (General Duty)',
+      examStateName: 'Central',
+      adminRows: [
+        { resource_id: 'r-1', title: 'GS & GK', category: 'Guide', chapter_count: 66, status: 'Published' },
+        { resource_id: 'r-2', title: 'Reasoning', category: 'Guide', chapter_count: 5, status: 'Published' },
+        { resource_id: 'r-3', title: 'Mathematics', category: 'Guide', chapter_count: 7, status: 'Published' },
+        { resource_id: 'r-4', title: 'Mathematics 2026 NEW', category: 'Guide', chapter_count: 7, status: 'Published' },
+      ],
+    },
+    {
+      examName: 'Uttarakhand Police SI',
+      examStateName: 'Uttarakhand',
+      adminRows: [
+        { resource_id: 'u-1', title: 'Uttarakhand GS', category: 'Guide', chapter_count: 13, status: 'Draft' },
+        { resource_id: 'u-2', title: 'Uttarakhand GS', category: 'Guide', chapter_count: 13, status: 'Published' },
+        { resource_id: 'u-3', title: 'GS & GK', category: 'Guide', chapter_count: 66, status: 'Published' },
+        { resource_id: 'u-4', title: 'HINDI', category: 'Guide', chapter_count: 6, status: 'Published' },
+        { resource_id: 'u-5', title: 'Reasoning', category: 'Guide', chapter_count: 5, status: 'Published' },
+        { resource_id: 'u-6', title: 'Mathematics', category: 'Guide', chapter_count: 7, status: 'Published' },
+      ],
+    },
+    {
+      examName: 'SSB Constable',
+      examStateName: 'Central',
+      adminRows: [
+        { resource_id: 's-1', title: 'ENGLISH', category: 'Guide', chapter_count: 26, status: 'Published' },
+        { resource_id: 's-2', title: 'GS & GK', category: 'Guide', chapter_count: 66, status: 'Published' },
+        { resource_id: 's-3', title: 'Reasoning', category: 'Guide', chapter_count: 5, status: 'Published' },
+        { resource_id: 's-4', title: 'Mathematics', category: 'Guide', chapter_count: 7, status: 'Published' },
+      ],
+    },
+    {
+      examName: 'SSC Delhi Police Constable',
+      examStateName: 'Delhi',
+      adminRows: [
+        { resource_id: 'd-1', title: 'Delhi GS Book', category: 'Guide', chapter_count: 10, status: 'Published' },
+        { resource_id: 'd-2', title: 'Computer Science', category: 'Guide', chapter_count: 12, status: 'Published' },
+        { resource_id: 'd-3', title: 'GS & GK', category: 'Guide', chapter_count: 66, status: 'Published' },
+      ],
+    },
+  ];
+
+  for (const sc of scenarios) {
+    const books = assertAdminUserBookParity(sc);
+    if (sc.examName === 'SSC GD Constable (General Duty)') {
+      // Central exam MUST keep GS & GK and MUST NOT fabricate ENGLISH
+      assert.ok(books.some((b) => b.displayTitle === 'GS & GK'), 'Central exam must retain GS & GK');
+      assert.ok(!books.some((b) => /english/i.test(b.displayTitle)), 'Unmapped ENGLISH must not be fabricated');
+    }
+    if (sc.examName === 'Uttarakhand Police SI') {
+      // Duplicate Uttarakhand GS collapses to the Published row (u-2)
+      const ukBook = books.find((b) => b.displayTitle === 'Uttarakhand GS');
+      assert.equal(ukBook?.resourceId, 'u-2', 'Duplicate title should prefer Published resource');
+    }
+  }
+});
+
+test('buildAlignedBooksForExam returns empty array when Admin has 0 mapped books (never fabricates fake cards)', () => {
+  assert.deepEqual(buildAlignedBooksForExam([], { examStateName: 'Central' }), []);
+  assert.deepEqual(buildAlignedBooksForExam([], { examStateName: 'Uttarakhand' }), []);
+});
+
+test('buildAlignedBooksForExam strips non-existent Central GS and zero-chapter rows', () => {
+  const books = buildAlignedBooksForExam([
+    { resource_id: 'bad-1', title: 'Central GS Complete Guide', chapter_count: 10, status: 'Published' },
+    { resource_id: 'bad-2', title: 'Empty Book', chapter_count: 0, status: 'Published' },
+    { resource_id: 'ok-1', title: 'GS & GK', chapter_count: 66, status: 'Published' },
+  ]);
+  assert.deepEqual(books.map((b) => b.displayTitle), ['GS & GK']);
+});
+
+test('StudyMaterialsPage.jsx delegates to buildAlignedBooksForExam, resolves legacy IDs, and never fabricates standardCore', () => {
+  const src = read('src/pages/StudyMaterialsPage.jsx');
+  assert.match(src, /buildAlignedBooksForExam/);
+  assert.match(src, /lc_exam_legacy_map/);
+  assert.doesNotMatch(src, /const standardCore\s*=/, 'Must not fabricate unmapped standardCore books');
+  assert.doesNotMatch(src, /generalGSRow.*&&\s*isStateOrUt/, 'Must not hide GS & GK on Central exams');
+});
