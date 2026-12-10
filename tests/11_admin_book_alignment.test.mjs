@@ -126,3 +126,13 @@ test('StudyMaterialsPage.jsx delegates to buildAlignedBooksForExam, resolves leg
   assert.doesNotMatch(src, /const standardCore\s*=/, 'Must not fabricate unmapped standardCore books');
   assert.doesNotMatch(src, /generalGSRow.*&&\s*isStateOrUt/, 'Must not hide GS & GK on Central exams');
 });
+
+test('SecureReader.jsx enables Scroll/Normal/Traditional reading modes for Exam Intro docs and supports fullscreen scrolling', () => {
+  const readerSrc = read('src/components/SecureReader.jsx');
+  assert.doesNotMatch(readerSrc, /const isPaged = !isIntroDoc &&/, 'Exam Intro docs must support paged reading modes');
+  assert.doesNotMatch(readerSrc, /\{!isIntroDoc && \(\s*<div className="reader-mode-toggle">/, 'Reading mode toggle must be visible for Exam Intro docs');
+  assert.match(readerSrc, /\.reader-body-root:fullscreen[\s\S]*overflow-y:\s*auto;/, 'Fullscreen reader root must allow vertical scrolling');
+
+  const pagedSrc = read('src/components/book/reader/PaginatedReader.jsx');
+  assert.match(pagedSrc, /fullscreenchange/, 'PaginatedReader must recalculate viewport on fullscreenchange');
+});

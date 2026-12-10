@@ -102,16 +102,21 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
   const [activeBlockId, setActiveBlockId] = useState(null);
 
   useEffect(() => {
-    const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
+    const handleFullscreenChange = () => setIsFullscreen(!!(document.fullscreenElement || document.webkitFullscreenElement));
     document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    };
   }, []);
 
   const toggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
     } else {
-      readerRootRef.current?.requestFullscreen?.();
+      const el = readerRootRef.current;
+      (el?.requestFullscreen || el?.webkitRequestFullscreen)?.call(el);
     }
   };
 
@@ -544,14 +549,20 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
   const goToChapter = (index) => {
     setTocOpen(false);
     setActiveChapterIndex(index);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (document.fullscreenElement && readerRootRef.current) {
+      readerRootRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  // ---- Paged modes (normal / book) ----
+  // ---- Paged modes (normal / book) — enabled for ALL books including Exam Introductions ----
   const isIntroDoc = isIntroFullPage || /intro/i.test(resource?.category || '');
-  const isPaged = !isIntroDoc && readerMode !== 'scroll';
+  const isPaged = readerMode !== 'scroll';
   const pagedItems = React.useMemo(() => {
-    if (!isPaged || !activeChapter?.loaded) return [];
+    if (!isPaged) return [];
+    if (isBlocksFormat && !activeChapter?.loaded) return [];
+    if (!isBlocksFormat && !currentContent) return [];
     if (isBlocksFormat && activeBlocks) {
       const out = [
         { key: 'chapter-header', isHeading: true, el: <ChapterHeader title={activeChapter?.title} part={activeChapter?.part} order={activeChapterIndex + 1} /> },
@@ -762,19 +773,17 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
             </button>
             <ThemeSwitcher />
             <FontSizeControl />
-            {!isIntroDoc && (
-              <div className="reader-mode-toggle">
-                <button type="button" onClick={() => setReaderMode('scroll')} className={`reader-mode-btn ${readerMode === 'scroll' ? 'active' : ''}`} title="Continuous scroll">
-                  <ScrollText size={14} /> <span>Scroll</span>
-                </button>
-                <button type="button" onClick={() => setReaderMode('normal')} className={`reader-mode-btn ${readerMode === 'normal' ? 'active' : ''}`} title="Page by page (PDF style)">
-                  <FileText size={14} /> <span>Normal</span>
-                </button>
-                <button type="button" onClick={() => setReaderMode('book')} className={`reader-mode-btn ${readerMode === 'book' ? 'active' : ''}`} title="Traditional book with page-turn animation">
-                  <BookText size={14} /> <span>Traditional</span>
-                </button>
-              </div>
-            )}
+            <div className="reader-mode-toggle">
+              <button type="button" onClick={() => setReaderMode('scroll')} className={`reader-mode-btn ${readerMode === 'scroll' ? 'active' : ''}`} title="Continuous scroll">
+                <ScrollText size={14} /> <span>Scroll</span>
+              </button>
+              <button type="button" onClick={() => setReaderMode('normal')} className={`reader-mode-btn ${readerMode === 'normal' ? 'active' : ''}`} title="Page by page (PDF style)">
+                <FileText size={14} /> <span>Normal</span>
+              </button>
+              <button type="button" onClick={() => setReaderMode('book')} className={`reader-mode-btn ${readerMode === 'book' ? 'active' : ''}`} title="Traditional book with page-turn animation">
+                <BookText size={14} /> <span>Traditional</span>
+              </button>
+            </div>
             <div className="nav-action-separator" />
             <button onClick={() => window.print()} className="nav-icon-btn" title="Print" aria-label="Print"><Printer size={16} /></button>
             <button className="nav-icon-btn" title="Share" aria-label="Share"><Share2 size={16} /></button>
@@ -816,7 +825,7 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
               </aside>
             </>
           )}
-          {!access.allowed ? lockedOverlay : !activeChapter?.loaded ? (
+          {!access.allowed ? lockedOverlay : (isBlocksFormat && !activeChapter?.loaded) ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
               <RefreshCw className="animate-spin" size={28} color="var(--ios-olive)" />
             </div>
@@ -1052,6 +1061,28 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
         .reader-body-root {
           padding-bottom: 5rem;
           padding-top: 0;
+        }
+        .reader-body-root:fullscreen,
+        .reader-body-root:-webkit-full-screen {
+          width: 100vw;
+          height: 100vh;
+          overflow-y: auto;
+          overflow-x: hidden;
+          -webkit-overflow-scrolling: touch;
+          background: var(--reader-background, #f8fafc);
+          padding-bottom: 3rem;
+          box-sizing: border-box;
+        }
+        .reader-container.reader-container-paged .reader-body-root:fullscreen,
+        .reader-container.reader-container-paged .reader-body-root:-webkit-full-screen {
+          background: #18100a;
+          padding-bottom: 1.5rem;
+        }
+        .reader-body-root:fullscreen .bk-sidebar,
+        .reader-body-root:-webkit-full-screen .bk-sidebar {
+          top: 56px !important;
+          height: calc(100vh - 56px) !important;
+          max-height: calc(100vh - 56px) !important;
         }
         .reader-paged-wrap { width: 100%; }
 

@@ -31,7 +31,13 @@ function useViewport() {
   useEffect(() => {
     const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
+    document.addEventListener('fullscreenchange', on);
+    document.addEventListener('webkitfullscreenchange', on);
+    return () => {
+      window.removeEventListener('resize', on);
+      document.removeEventListener('fullscreenchange', on);
+      document.removeEventListener('webkitfullscreenchange', on);
+    };
   }, []);
   return vp;
 }
