@@ -142,28 +142,37 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
   useEffect(() => {
     const fetchResource = async () => {
       let tier = isTesterModeActive() ? 'TESTER' : 'FREE';
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          const { data: profile } = await supabase
-            .from('user_profiles')
-            .select('subscription_tier, subscription_expires_at')
-            .eq('id', session.user.id)
-            .maybeSingle();
-          if (profile) {
-            tier = getEffectiveTier(profile.subscription_tier, profile.subscription_expires_at);
-            setEffectiveTier(tier);
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching subscription tier:', err);
-      }
 
-      let { data } = await supabase
-        .from('resources')
-        .select('*')
-        .eq('resource_id', id)
-        .maybeSingle();
+      // Fetch subscription tier and resource row in parallel (eliminates sequential waterfall)
+      const [tierResult, directRes] = await Promise.all([
+        (async () => {
+          try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.user) {
+              const { data: profile } = await supabase
+                .from('user_profiles')
+                .select('subscription_tier, subscription_expires_at')
+                .eq('id', session.user.id)
+                .maybeSingle();
+              if (profile) {
+                return getEffectiveTier(profile.subscription_tier, profile.subscription_expires_at);
+              }
+            }
+          } catch (err) {
+            console.error('Error fetching subscription tier:', err);
+          }
+          return tier;
+        })(),
+        supabase
+          .from('resources')
+          .select('*')
+          .eq('resource_id', id)
+          .maybeSingle(),
+      ]);
+
+      tier = tierResult;
+      setEffectiveTier(tier);
+      let { data } = directRes;
 
       // Fallback for slug-based or subject-based routes (e.g. /reader/english, /reader/gk-gs, /reader/assam-gs)
       if (!data && id) {
@@ -244,8 +253,9 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
         return;
       }
 
-      // Resolve canonical blocks row & storage_base_url across duplicate rows for Guide / Precis
-      if (data.title && (data.format !== 'blocks' || data.category === 'Guide' || data.category === 'Precis')) {
+      // Only scan for canonical blocks sibling if this row actually lacks blocks format or storage_base_url
+      // (avoids a redundant 200-row scan on every book open when the row is already migrated)
+      if (data.title && (data.format !== 'blocks' || !data.storage_base_url || Number(data.chapter_count || 0) <= 0)) {
         const { data: groupRows } = await supabase
           .from('resources')
           .select('resource_id, title, category, format, storage_base_url, chapter_count, status')

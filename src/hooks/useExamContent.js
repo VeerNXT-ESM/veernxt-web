@@ -21,6 +21,11 @@ export function countProgress(byCategory, completedResourceIds) {
 }
 
 const RESOURCE_CATEGORIES = ['Intro', 'Guide', 'Precis', 'PYQ'];
+const RESOURCE_LEAN_COLS = 'id, resource_id, title, exam_name, subject, category, chapter_count, storage_base_url, metadata_url, thumbnail_url, is_freemium, is_locked, unlock_cost, status, format, level, state_ut';
+
+// In-memory cache (5-minute TTL) so switching back to an exam or tab is instant
+const EXAM_CONTENT_CACHE = new Map();
+const EXAM_CACHE_TTL_MS = 5 * 60 * 1000;
 
 // Precomputed exam -> resources mapping (lc_exam_resource_map, built up by
 // PublishContentPage.jsx/LinkExamsDrawer.jsx/ExamResourcesPanel.jsx as well
@@ -64,8 +69,11 @@ async function fetchMappedResources(examId) {
     .eq('exam_id', uuid);
   if (!mappings || mappings.length === 0) return { resources: [], mappedCategories: new Set() };
 
-  const resourceIds = mappings.map((m) => m.resource_id);
-  const { data: resources } = await supabase.from('resources').select('*').in('resource_id', resourceIds);
+  const resourceIds = [...new Set(mappings.map((m) => m.resource_id).filter(Boolean))];
+  const { data: resources } = await supabase
+    .from('resources')
+    .select(RESOURCE_LEAN_COLS)
+    .in('resource_id', resourceIds);
   return { resources: resources || [], mappedCategories: new Set(mappings.map((m) => m.category)) };
 }
 
@@ -78,16 +86,16 @@ async function fetchMappedResources(examId) {
 // quizzes always use this chain since lc_exam_quiz_map has never actually
 // been populated (0 rows as of 2026-09-17, see status_report.md).
 async function fetchResourcesFallback(examName, careerTrack) {
-  let resData = await supabase.from('resources').select('*').eq('exam_name', examName);
+  let resData = await supabase.from('resources').select(RESOURCE_LEAN_COLS).eq('exam_name', examName);
 
   if (!resData.data || resData.data.length === 0) {
     const escaped = examName.replace(/[%_]/g, (c) => `\\${c}`);
-    resData = await supabase.from('resources').select('*').ilike('exam_name', `%${escaped}%`);
+    resData = await supabase.from('resources').select(RESOURCE_LEAN_COLS).ilike('exam_name', `%${escaped}%`).limit(25);
   }
 
   if ((!resData.data || resData.data.length === 0) && careerTrack) {
     const fallbackTerm = careerTrackKeyword(examName, careerTrack);
-    resData = await supabase.from('resources').select('*').ilike('exam_name', `%${fallbackTerm}%`);
+    resData = await supabase.from('resources').select(RESOURCE_LEAN_COLS).ilike('exam_name', `%${fallbackTerm}%`).limit(25);
   }
 
   return resData.data || [];
@@ -103,8 +111,10 @@ async function fetchResourcesFallback(examName, careerTrack) {
 // title + category) when one exists, so a migrated title actually shows
 // the new format regardless of which duplicate row got selected upstream.
 async function upgradeToCanonicalFormat(resources) {
+  // Only upgrade rows that actually lack blocks format or storage_base_url —
+  // avoids downloading 1,000+ duplicate rows (300KB) on every exam click when rows are already migrated.
   const needsUpgrade = resources.filter(
-    (r) => r.title && (r.format !== 'blocks' || r.category === 'Guide' || r.category === 'Precis')
+    (r) => r.title && (r.format !== 'blocks' || !r.storage_base_url)
   );
   if (needsUpgrade.length === 0) return resources;
 
@@ -329,50 +339,75 @@ export function useExamContent(examName, careerTrack, examId) {
   useEffect(() => {
     if (!examName) return;
     let mounted = true;
+    const cacheKey = `${examId || ''}::${examName}::${careerTrack || ''}`;
+    const cached = EXAM_CONTENT_CACHE.get(cacheKey);
+    if (cached && Date.now() - cached.ts < EXAM_CACHE_TTL_MS) {
+      setByCategory(cached.grouped);
+      setQuizzes(cached.quizRows);
+      setIntro(cached.introData);
+      setCompletedResourceIds(cached.completedIds);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     (async () => {
       try {
-        const [mappedResult, quizRows, introData] = await Promise.all([
-          examId ? fetchMappedResources(examId) : Promise.resolve({ resources: [], mappedCategories: new Set() }),
-          fetchQuizzesForExam(examName, careerTrack, examId),
-          examId ? fetchExamIntro(examId) : Promise.resolve(null),
+        // Resolve legacy exam UUID once instead of 3 separate times
+        const resolvedUuid = examId ? await resolveLcExamUuid(examId) : null;
+
+        // Fetch mapped resources, quizzes, intro, and user read history in parallel
+        const [mappedResult, quizRows, introData, completedIds] = await Promise.all([
+          resolvedUuid ? fetchMappedResources(resolvedUuid) : Promise.resolve({ resources: [], mappedCategories: new Set() }),
+          fetchQuizzesForExam(examName, careerTrack, resolvedUuid || examId),
+          resolvedUuid ? fetchExamIntro(resolvedUuid) : Promise.resolve(null),
+          (async () => {
+            try {
+              const { data: { session } } = await supabase.auth.getSession();
+              if (!session?.user) return new Set();
+              const { data: reads } = await supabase
+                .from('user_resource_reads')
+                .select('resource_id')
+                .eq('user_id', session.user.id)
+                .eq('status', 'completed');
+              return new Set((reads || []).map((r) => r.resource_id));
+            } catch {
+              return new Set();
+            }
+          })(),
         ]);
 
+        // Only run slow exam-name fallback if neither Guide nor Precis was mapped in lc_exam_resource_map
+        // (avoids 3 sequential full-table ilike scans just because PYQ is not stored in lc_exam_resource_map)
+        const hasCoreMapped = mappedResult.mappedCategories.has('Guide') || mappedResult.mappedCategories.has('Precis');
         const uncoveredCategories = RESOURCE_CATEGORIES.filter((c) => !mappedResult.mappedCategories.has(c));
-        const fallbackResources = uncoveredCategories.length > 0 ? await fetchResourcesFallback(examName, careerTrack) : [];
+        const fallbackResources = !hasCoreMapped && uncoveredCategories.length > 0
+          ? await fetchResourcesFallback(examName, careerTrack)
+          : [];
         const rawResources = [
           ...mappedResult.resources,
           ...fallbackResources.filter((r) => uncoveredCategories.some((c) => c.toLowerCase() === (r.category || '').toLowerCase().trim())),
         ];
         const resources = await upgradeToCanonicalFormat(rawResources);
 
-        // Fetch completed resources for current user
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user && mounted) {
-          try {
-            const { data: reads } = await supabase
-              .from('user_resource_reads')
-              .select('resource_id, status')
-              .eq('user_id', session.user.id)
-              .eq('status', 'completed');
-            if (reads && mounted) {
-              setCompletedResourceIds(new Set(reads.map((r) => r.resource_id)));
-            }
-          } catch (e) {
-            console.warn('user_resource_reads query fallback:', e);
-          }
-        }
-
         if (!mounted) return;
         const grouped = groupByCategory(resources);
         if (introData?.resource && (!grouped['Intro'] || grouped['Intro'].length === 0)) {
           grouped['Intro'] = [introData.resource];
         }
+        EXAM_CONTENT_CACHE.set(cacheKey, {
+          ts: Date.now(),
+          grouped,
+          quizRows,
+          introData,
+          completedIds,
+        });
         setByCategory(grouped);
         setQuizzes(quizRows);
         setIntro(introData);
+        setCompletedResourceIds(completedIds);
       } catch (err) {
         console.error('Error fetching exam content:', err);
         if (mounted) setError('Unable to load content for this exam.');
