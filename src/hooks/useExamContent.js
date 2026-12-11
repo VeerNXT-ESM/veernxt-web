@@ -396,6 +396,8 @@ export function useExamContent(examName, careerTrack, examId, examRegionName = '
           ...mappedResult.resources,
           ...fallbackResources.filter((r) => uncoveredCategories.some((c) => c.toLowerCase() === (r.category || '').toLowerCase().trim())),
         ].filter((r) => {
+          // Never show Draft/unpublished books (e.g. Draft "Mathematics 2026 NEW") to learners
+          if (r.status && String(r.status).toLowerCase() !== 'published') return false;
           // Always filter out other states'/UTs' GS books (e.g. Puducherry GS under a Ladakh exam)
           if (effectiveRegion || examName) {
             return isResourceRegionCompatible(r.title, effectiveRegion, examName);

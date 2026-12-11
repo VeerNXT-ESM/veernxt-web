@@ -18,10 +18,15 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 function assertAdminUserBookParity({ examName, examStateName, adminRows }) {
   const userBooks = buildAlignedBooksForExam(adminRows, { examStateName });
 
-  // Expected distinct valid titles from Admin Portal
+  // Expected distinct valid Published titles from Admin Portal
   const expectedTitles = new Set(
     adminRows
-      .filter((r) => r?.title && Number(r.chapter_count || 0) > 0 && !/\bcentral\s*(gs|general\s*studies)\b/i.test(r.title))
+      .filter((r) =>
+        r?.title &&
+        Number(r.chapter_count || 0) > 0 &&
+        (!r.status || String(r.status).toLowerCase() === 'published') &&
+        !/\bcentral\s*(gs|general\s*studies)\b/i.test(r.title),
+      )
       .map((r) => r.title.trim()),
   );
 
@@ -110,13 +115,15 @@ test('buildAlignedBooksForExam returns empty array when Admin has 0 mapped books
   assert.deepEqual(buildAlignedBooksForExam([], { examStateName: 'Uttarakhand' }), []);
 });
 
-test('buildAlignedBooksForExam strips non-existent Central GS and zero-chapter rows', () => {
+test('buildAlignedBooksForExam strips non-existent Central GS, Draft duplicates (Mathematics 2026 NEW), and zero-chapter rows', () => {
   const books = buildAlignedBooksForExam([
     { resource_id: 'bad-1', title: 'Central GS Complete Guide', chapter_count: 10, status: 'Published' },
     { resource_id: 'bad-2', title: 'Empty Book', chapter_count: 0, status: 'Published' },
+    { resource_id: 'draft-1', title: 'Mathematics 2026 NEW', chapter_count: 7, status: 'Draft' },
     { resource_id: 'ok-1', title: 'GS & GK', chapter_count: 66, status: 'Published' },
+    { resource_id: 'ok-2', title: 'Mathematics', chapter_count: 7, status: 'Published' },
   ]);
-  assert.deepEqual(books.map((b) => b.displayTitle), ['GS & GK']);
+  assert.deepEqual(books.map((b) => b.displayTitle), ['GS & GK', 'Mathematics']);
 });
 
 test('StudyMaterialsPage.jsx delegates to buildAlignedBooksForExam, resolves legacy IDs, matches exact exam UUID before name fallback, and never fabricates standardCore', () => {

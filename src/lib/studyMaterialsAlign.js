@@ -237,6 +237,8 @@ export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '', 
     const title = String(r?.title || '').trim();
     if (!title) continue;
     if (NON_EXISTENT_CENTRAL_GS_RE.test(title)) continue;
+    // Never show Draft/unpublished books (e.g. "Mathematics 2026 NEW" Draft duplicate) to end users
+    if (r.status && String(r.status).toLowerCase() !== 'published') continue;
     if (r.chapter_count != null && Number(r.chapter_count) <= 0) continue;
     if ((examStateName || examName) && !isResourceRegionCompatible(title, examStateName, examName)) continue;
 
