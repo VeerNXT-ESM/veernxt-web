@@ -102,9 +102,9 @@ export const STATE_COVERS_MAP = {
   'uttarakhand': '/thumbnails/books/uttarakhand-gs.webp',
   'goa': '/thumbnails/books/goa-gs.webp',
   // Additional States & UTs from public/state_images/
-  'andaman-and-nicobar': '/public/state_images/andaman_and_nicobar.jpg',
-  'andaman-nicobar': '/public/state_images/andaman_and_nicobar.jpg',
-  'andaman': '/public/state_images/andaman_and_nicobar.jpg',
+  'andaman-and-nicobar': '/state_images/andaman_and_nicobar.jpg',
+  'andaman-nicobar': '/state_images/andaman_and_nicobar.jpg',
+  'andaman': '/state_images/andaman_and_nicobar.jpg',
   'chandigarh': '/state_images/chandigarh.jpg',
   'dadra-nagar-haveli-daman-diu': '/state_images/daman_and_diu.jpg',
   'dadra-nagar-haveli': '/state_images/daman_and_diu.jpg',

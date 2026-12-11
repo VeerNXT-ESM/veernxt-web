@@ -539,7 +539,13 @@ export default function StudyMaterialsPage() {
       getBookCoverUrl(book.slug, examStateName) ||
       getBookCoverUrl(book.displayTitle, examStateName);
     const image = customCover || subjectUrl(subject.key) || book.thumbnail;
-    const hasCustomCover = !!customCover;
+    // Only pre-designed .webp covers under /thumbnails/books/ have baked-in typography & VeerNXT branding.
+    // Raw landscape photos (/state_images/*.jpg, etc.) must keep the dark gradient + VEERNXT title overlay.
+    const hasCustomCover = Boolean(
+      customCover &&
+      customCover.startsWith('/thumbnails/books/') &&
+      customCover.endsWith('.webp')
+    );
     const spineTitle = book.spineTitle || book.titleSuffix?.toUpperCase() || subject.label?.toUpperCase() || (isGuide ? 'GUIDEBOOK' : 'PRECIS');
 
     return (
