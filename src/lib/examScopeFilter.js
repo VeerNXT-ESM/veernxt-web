@@ -1,0 +1,308 @@
+/**
+ * Shared exam-scope resolution & strict matching helpers for QuizCenter and PyqCenter.
+ * Ensures that:
+ *   1. Opening a specific exam (?exam=<id>) shows ONLY quizzes / PYQs for that exam
+ *      (never falling back to generic subject tags or unrelated recommendations).
+ *   2. Opening Quiz Center / PYQ Center directly shows ONLY items matching the user's
+ *      explicit target exams (user_exam_targets) and profile recommendations (and
+ *      compatible domicile state), rather than dumping all random papers sitewide.
+ *   3. All UUID-column queries are guarded against legacy "C-xxxx" IDs via lc_exam_legacy_map.
+ */
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const BODY_ONLY_TOKENS = new Set([
+  'ssc', 'rrb', 'ibps', 'upsc', 'apssb', 'dsssb', 'gsssb', 'jkssb', 'ossc',
+  'uppsc', 'upsssc', 'wbssc', 'uksssc', 'ukpsc', 'rpsc', 'bpsc', 'mpsc',
+  'hpsc', 'ppsc', 'wbpsc', 'cgpsc', 'mppsc', 'tnpsc', 'kpsc', 'appsc',
+  'tspsc', 'hppsc', 'jpsc', 'opsc', 'defence', 'defense', 'police', 'bank',
+  'banking', 'state', 'central', 'indian', 'exam', 'exams', 'recruitment',
+  'government', 'govt', 'service', 'services', 'all', 'test', 'mock',
+]);
+
+const GENERIC_SINGLE_WORDS = new Set([
+  'constable', 'constables', 'clerk', 'clerks', 'teacher', 'teachers',
+  'driver', 'drivers', 'officer', 'officers', 'assistant', 'assistants',
+  'principal', 'fireman', 'guard', 'guards', 'nurse', 'supervisor',
+  'inspector', 'manager', 'engineer', 'attendant', 'steno', 'stenographer',
+  'agniveer', 'volunteer', 'volunteers',
+]);
+
+export function normalizeExamText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Extracts safe normalized aliases for an exam name.
+ * Example: "NDA – National Defence Academy/ Naval Academy" ->
+ *   ["nda national defence academy naval academy", "nda"]
+ * Example: "SSC GD Constable (General Duty)" ->
+ *   ["ssc gd constable general duty", "ssc gd constable"]
+ */
+export function extractExamAliases(examName) {
+  const raw = String(examName || '').trim();
+  if (!raw) return [];
+
+  const aliases = new Set();
+  const fullNorm = normalizeExamText(raw);
+  if (fullNorm.length >= 2) aliases.add(fullNorm);
+
+  // Strip parenthetical suffix: "SSC GD Constable (General Duty)" -> "ssc gd constable"
+  const noParens = normalizeExamText(raw.replace(/\([^)]*\)/g, ' '));
+  if (noParens.length >= 3 && !BODY_ONLY_TOKENS.has(noParens)) {
+    aliases.add(noParens);
+  }
+
+  // Extract prefix before dash/en-dash/em-dash/colon: "NDA – National Defence..." -> "nda"
+  const dashSplit = raw.split(/\s*[–—\-:]\s*/);
+  if (dashSplit.length > 1) {
+    const prefixNorm = normalizeExamText(dashSplit[0]);
+    if (
+      prefixNorm.length >= 2 &&
+      !BODY_ONLY_TOKENS.has(prefixNorm) &&
+      !GENERIC_SINGLE_WORDS.has(prefixNorm)
+    ) {
+      aliases.add(prefixNorm);
+    }
+  }
+
+  // Also check short uppercase/code prefix before "(": e.g. "INET (Indian Navy...)" -> "inet"
+  const parenPrefixMatch = raw.match(/^([A-Za-z0-9\s/]+?)\s*\(/);
+  if (parenPrefixMatch) {
+    const preNorm = normalizeExamText(parenPrefixMatch[1]);
+    if (
+      preNorm.length >= 2 &&
+      !BODY_ONLY_TOKENS.has(preNorm) &&
+      !GENERIC_SINGLE_WORDS.has(preNorm)
+    ) {
+      aliases.add(preNorm);
+    }
+  }
+
+  return [...aliases];
+}
+
+/**
+ * Strict matching for unlinked quizzes or PYQs (where lc_exam_id is null or unchecked).
+ * Never matches an item whose lc_exam_id already points to another exam UUID.
+ */
+export function matchesExamNameStrict(item, examNames, { allowLinkedMismatch = false } = {}) {
+  if (!item) return false;
+  if (!allowLinkedMismatch && item.lc_exam_id) {
+    // Item is explicitly linked to some other exam UUID, so never cross-match by text.
+    return false;
+  }
+
+  const namesList = Array.isArray(examNames) ? examNames : [examNames];
+  const itemExamNorm = normalizeExamText(item.exam_name);
+  const itemTitleNorm = normalizeExamText(item.title);
+  const combinedNorm = `${itemExamNorm} ${itemTitleNorm}`.trim();
+
+  if (!combinedNorm) return false;
+
+  for (const name of namesList) {
+    const aliases = extractExamAliases(name);
+    for (const alias of aliases) {
+      // Exact match on item.exam_name always wins
+      if (itemExamNorm && itemExamNorm === alias) return true;
+
+      const words = alias.split(' ').filter(Boolean);
+      const isSingleWord = words.length === 1;
+
+      // Single generic words ("constables", "clerk", "teacher") never do loose substring match
+      if (isSingleWord && (GENERIC_SINGLE_WORDS.has(alias) || BODY_ONLY_TOKENS.has(alias) || alias.length < 2)) {
+        continue;
+      }
+
+      // Word-boundary match (prevents "nda" matching "secondary" or "commandant")
+      const re = new RegExp(`(?:^|\\s)${escapeRegExp(alias)}(?:\\s|$)`);
+      if (itemExamNorm && re.test(itemExamNorm)) return true;
+      if (itemTitleNorm && !itemExamNorm && re.test(itemTitleNorm)) return true;
+      // For concise acronyms/exam codes (like NDA, AFCAT, CDS, IBPS Clerk, SSC GD),
+      // also allow word-boundary match in combined text when exam_name is descriptive
+      // like "DEFENCE UPSC NDA 10 YEARS PYQ ...".
+      if (alias.length >= 3 && re.test(combinedNorm)) return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Batch-resolves any legacy "C-xxxx" exam IDs to lc_exams UUIDs via lc_exam_legacy_map.
+ */
+export async function resolveLegacyExamIds(supabase, rawIds) {
+  const validUuids = new Set();
+  const legacyIds = [];
+  const legacyToUuid = new Map();
+
+  for (const id of rawIds || []) {
+    if (!id) continue;
+    const str = String(id).trim();
+    if (UUID_RE.test(str)) {
+      validUuids.add(str);
+    } else {
+      legacyIds.push(str);
+    }
+  }
+
+  if (legacyIds.length > 0) {
+    try {
+      const { data: legRows } = await supabase
+        .from('lc_exam_legacy_map')
+        .select('legacy_exam_id, lc_exam_id')
+        .in('legacy_exam_id', [...new Set(legacyIds)]);
+
+      for (const row of legRows || []) {
+        if (row.lc_exam_id && UUID_RE.test(row.lc_exam_id)) {
+          validUuids.add(row.lc_exam_id);
+          if (row.legacy_exam_id) {
+            legacyToUuid.set(row.legacy_exam_id, row.lc_exam_id);
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return { validUuids, legacyToUuid };
+}
+
+/**
+ * Resolves metadata for a single exam ID (UUID or legacy ID).
+ * Works whether or not a user session or profile exists.
+ */
+export async function fetchTargetExamMeta(supabase, examId, resolvedUuid = null) {
+  if (!examId && !resolvedUuid) return null;
+  const queryId = resolvedUuid || examId;
+
+  try {
+    const res = await fetch(`/api/exams?examId=${encodeURIComponent(queryId)}`);
+    const json = await res.json();
+    if (json?.ok && json.exam) {
+      return {
+        ...json.exam,
+        lcExamId: UUID_RE.test(String(json.exam.id)) ? json.exam.id : resolvedUuid || null,
+      };
+    }
+  } catch {
+    /* ignore and fall back to lc_exams */
+  }
+
+  if (resolvedUuid && UUID_RE.test(resolvedUuid)) {
+    try {
+      const { data: lcRow } = await supabase
+        .from('lc_exams')
+        .select('id, name, category')
+        .eq('id', resolvedUuid)
+        .maybeSingle();
+      if (lcRow) {
+        return {
+          id: lcRow.id,
+          lcExamId: lcRow.id,
+          name: lcRow.name,
+          category: lcRow.category,
+          subjects: {},
+        };
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Loads the authenticated user's profile and explicitly defined exams:
+ *   - user_exam_targets (active target exams & primary exam)
+ *   - user_profiles.recommendations (profiling-defined matches)
+ */
+export async function loadUserDefinedExams(supabase, userId) {
+  if (!userId) {
+    return { profileRow: null, targetRows: [], userExams: [], uuidSet: new Set() };
+  }
+
+  const [{ data: profileRow }, targetsResult] = await Promise.all([
+    supabase
+      .from('user_profiles')
+      .select('subscription_tier, subscription_expires_at, free_quiz_used, recommendations, preferred_states, raw_profile_data')
+      .eq('id', userId)
+      .maybeSingle(),
+    supabase
+      .from('user_exam_targets')
+      .select('exam_id, is_primary, status, exam:lc_exams(id, name, category)')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .then((res) => res)
+      .catch(() => ({ data: [] })),
+  ]);
+
+  const targetRows = targetsResult?.data || [];
+  const recs = Array.isArray(profileRow?.recommendations) ? profileRow.recommendations : [];
+
+  const rawIds = [
+    ...targetRows.map((t) => t.exam_id),
+    ...recs.flatMap((r) => [r.lc_exam_id, r.exam_id]),
+  ].filter(Boolean);
+
+  const { validUuids, legacyToUuid } = await resolveLegacyExamIds(supabase, rawIds);
+
+  const seenNames = new Set();
+  const userExams = [];
+
+  // 1. User's explicit target exams (primary first)
+  const sortedTargets = [...targetRows].sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)));
+  for (const t of sortedTargets) {
+    const uuid = UUID_RE.test(String(t.exam_id)) ? t.exam_id : legacyToUuid.get(t.exam_id) || null;
+    const name = t.exam?.name || '';
+    const key = uuid || name.toLowerCase();
+    if (!key || seenNames.has(key)) continue;
+    seenNames.add(key);
+    userExams.push({ id: t.exam_id, lcExamId: uuid, name, isPrimary: Boolean(t.is_primary), source: 'target' });
+  }
+
+  // 2. Profiling recommendations
+  for (const r of recs) {
+    const rawId = r.lc_exam_id || r.exam_id;
+    const uuid = UUID_RE.test(String(rawId)) ? rawId : legacyToUuid.get(rawId) || null;
+    const name = r.exam_name || r.name || '';
+    const key = uuid || name.toLowerCase();
+    if (!key || seenNames.has(key)) continue;
+    seenNames.add(key);
+    userExams.push({ id: rawId, lcExamId: uuid, name, isPrimary: false, source: 'recommendation' });
+  }
+
+  return {
+    profileRow: profileRow || null,
+    targetRows,
+    userExams,
+    uuidSet: validUuids,
+  };
+}
+
+/**
+ * Resolves a human-readable back button label for a previous route path.
+ */
+export function getBackButtonLabel(fromPath, hasBrowserHistory = false) {
+  if (!fromPath) {
+    return hasBrowserHistory ? 'Back' : 'Back to Learning Center';
+  }
+  const clean = String(fromPath).split('?')[0];
+  if (clean === '/dashboard' || clean === '/v2/me') return 'Back to Dashboard';
+  if (clean === '/profiling/results') return 'Back to Results';
+  if (clean === '/learning-center' || clean.startsWith('/v2/learning')) return 'Back to Learning Center';
+  if (clean === '/study-materials') return 'Back to Study Materials';
+  if (clean === '/pyq-center') return 'Back to PYQ Center';
+  if (clean === '/quiz-center') return 'Back to Quiz Center';
+  if (clean.startsWith('/exam/')) return 'Back to Exam';
+  return 'Back';
+}

@@ -816,7 +816,7 @@ const Dashboard = () => {
             <button type="button" className="dash-dock-pill" onClick={() => navigate('/cv')}>
               <FileText size={15} /> <span>ATS CV Builder</span>
             </button>
-            <button type="button" className="dash-dock-pill" onClick={() => navigate('/quiz-center')}>
+            <button type="button" className="dash-dock-pill" onClick={() => navigate('/quiz-center', { state: { from: location.pathname + location.search } })}>
               <Zap size={15} /> <span>Mock Tests</span>
             </button>
           </div>
@@ -848,7 +848,7 @@ const Dashboard = () => {
                     { id: 'pyq', title: 'PYQ Center', icon: 'S09_learning_center.png', desc: 'Previous year papers', path: '/pyq-center' },
                     { id: 'quiz', title: 'Quiz Center', icon: 'S11_mock_test.png', desc: 'Timed mock tests', path: '/quiz-center' },
                   ].map((cat) => (
-                    <div key={cat.id} className="dash-hub-row" onClick={() => navigate(cat.path)}>
+                    <div key={cat.id} className="dash-hub-row" onClick={() => navigate(cat.path, { state: { from: location.pathname + location.search } })}>
                       <img src={`/veernxt_assets/icons/${cat.icon}`} alt="" loading="lazy" decoding="async" />
                       <div className="dash-hub-row-text">
                         <strong>{cat.title}</strong>

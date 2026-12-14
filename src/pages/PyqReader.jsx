@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { ArrowLeft, RefreshCw, Lock, Crown, CheckCircle2 } from 'lucide-react';
 import { getEffectiveTier, canAccessResource, isTesterModeActive } from '../lib/subscriptionAccess';
@@ -7,6 +7,7 @@ import { getEffectiveTier, canAccessResource, isTesterModeActive } from '../lib/
 export default function PyqReader() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [paper, setPaper] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +74,15 @@ export default function PyqReader() {
     <div style={{ minHeight: '100vh', background: 'var(--ios-bg, #F4F4F8)', padding: '2rem 1.5rem', fontFamily: "'Inter', sans-serif" }}>
       <div style={{ maxWidth: '820px', margin: '0 auto' }}>
         <button
-          onClick={() => navigate('/pyq-center')}
+          onClick={() => {
+            if (location.state?.from) {
+              navigate(location.state.from);
+            } else if (window.history?.state && typeof window.history.state.idx === 'number' && window.history.state.idx > 0) {
+              navigate(-1);
+            } else {
+              navigate('/pyq-center');
+            }
+          }}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'none', border: 'none',
             color: 'var(--c-ink-4, #64748b)', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1.5rem', cursor: 'pointer',

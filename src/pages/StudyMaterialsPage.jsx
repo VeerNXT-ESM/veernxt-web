@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   FileText,
@@ -221,6 +221,7 @@ const HeroPills = ({ className }) => (
 export default function StudyMaterialsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { subjectUrl } = useThumbnails();
 
   const categoryParam = searchParams.get('category') || 'SSC';
@@ -1228,7 +1229,7 @@ export default function StudyMaterialsPage() {
             </Link>
 
             {/* 2. PYQs */}
-            <Link to="/pyq-center" className="smp-resource-card res-card-blue">
+            <Link to="/pyq-center" state={{ from: location.pathname + location.search }} className="smp-resource-card res-card-blue">
               <div className="smp-res-card-top">
                 <div className="smp-res-icon-wrap">
                   <FileText size={19} />
@@ -1244,7 +1245,7 @@ export default function StudyMaterialsPage() {
             </Link>
 
             {/* 3. Mock Tests */}
-            <Link to="/quiz-center" className="smp-resource-card res-card-purple">
+            <Link to="/quiz-center" state={{ from: location.pathname + location.search }} className="smp-resource-card res-card-purple">
               <div className="smp-res-card-top">
                 <div className="smp-res-icon-wrap">
                   <PlayCircle size={19} />

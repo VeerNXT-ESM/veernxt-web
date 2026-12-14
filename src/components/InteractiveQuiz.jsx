@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { RefreshCw, Lock, Crown, PlayCircle } from 'lucide-react';
 import { getEffectiveTier, canTakeQuiz, isTesterModeActive } from '../lib/subscriptionAccess';
@@ -14,6 +14,7 @@ const MAX_QUIZ_QUESTIONS = 6;
 const InteractiveQuiz = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [quiz, setQuiz] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -626,7 +627,9 @@ const InteractiveQuiz = () => {
   }
 
   const handleExit = () => {
-    if (window.history.length > 2) {
+    if (location.state?.from) {
+      navigate(location.state.from);
+    } else if (window.history?.state && typeof window.history.state.idx === 'number' && window.history.state.idx > 0) {
       navigate(-1);
     } else {
       navigate('/quiz-center');

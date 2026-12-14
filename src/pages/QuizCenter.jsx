@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { 
   Brain, 
@@ -16,12 +16,20 @@ import {
   Languages, 
   Award,
   Layers,
-  ChevronRight
+  ChevronRight,
+  ScrollText
 } from 'lucide-react';
 import { getEffectiveTier, canTakeQuiz, isTesterModeActive } from '../lib/subscriptionAccess';
 import { resolveCanonicalSubjectLabel, getFamilyHex } from '../lib/thumbnailTaxonomy';
 import { MIN_PLAYABLE_QUESTIONS } from '../lib/quizQuality';
 import { isJobStateCompatible } from '../lib/jobMatcher';
+import {
+  UUID_RE,
+  matchesExamNameStrict,
+  resolveLegacyExamIds,
+  fetchTargetExamMeta,
+  getBackButtonLabel,
+} from '../lib/examScopeFilter';
 
 const TABS = [
   { id: 'all', label: 'All Tests' },
@@ -38,88 +46,75 @@ export default function QuizCenter() {
   const [activeTab, setActiveTab] = useState('all');
   const [profile, setProfile] = useState(null);
   const [targetExam, setTargetExam] = useState(null);
-  const [allowedSubjectKeys, setAllowedSubjectKeys] = useState(null);
+  const [activeExamUuid, setActiveExamUuid] = useState(null);
+  const [userExams, setUserExams] = useState([]);
+  const [selectedUserExamKey, setSelectedUserExamKey] = useState(null);
   const [mappedQuizIds, setMappedQuizIds] = useState(null);
+  const [mappedQuizByExam, setMappedQuizByExam] = useState(() => new Map());
   const [userAttempts, setUserAttempts] = useState(new Map());
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const activeSubjectKey = searchParams.get('subject');
   const activeExamId = searchParams.get('exam');
   const [showAll, setShowAll] = useState(false);
 
+  const [backTarget, setBackTarget] = useState(() => location.state?.from || null);
+  useEffect(() => {
+    if (location.state?.from) {
+      setBackTarget(location.state.from);
+    }
+  }, [location.state]);
+
+  const hasBrowserHistory =
+    typeof window !== 'undefined' &&
+    window.history?.state &&
+    typeof window.history.state.idx === 'number' &&
+    window.history.state.idx > 0;
+
+  const handleBack = () => {
+    if (backTarget) {
+      navigate(backTarget);
+    } else if (hasBrowserHistory) {
+      navigate(-1);
+    } else {
+      navigate('/learning-center');
+    }
+  };
+
   useEffect(() => {
     setShowAll(false);
+    setSelectedUserExamKey(null);
   }, [activeExamId]);
 
   useEffect(() => {
     const loadQuizzes = async () => {
+      setLoading(true);
       try {
         const { data: { session } } = await supabase.auth.getSession();
+
+        let profileRow = null;
+        let targetRows = [];
+
         if (session?.user) {
-          const { data: profileRow } = await supabase
-            .from('user_profiles')
-            .select('subscription_tier, subscription_expires_at, free_quiz_used, recommendations, preferred_states, raw_profile_data')
-            .eq('id', session.user.id)
-            .maybeSingle();
-          if (profileRow) {
-            setProfile(profileRow);
-            const recs = profileRow.recommendations || [];
-            const examIdToLoad = activeExamId || recs[0]?.exam_id;
-            const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-            const rawRecIds = activeExamId
-              ? [activeExamId]
-              : [...new Set(recs.flatMap((r) => [r.lc_exam_id, r.exam_id]).filter(Boolean))];
-            let recExamIds = rawRecIds.filter((id) => UUID_RE.test(id));
-            const legacyIds = rawRecIds.filter((id) => !UUID_RE.test(id));
-            if (legacyIds.length > 0) {
-              try {
-                const { data: legRows } = await supabase
-                  .from('lc_exam_legacy_map')
-                  .select('lc_exam_id')
-                  .in('legacy_exam_id', legacyIds);
-                if (legRows) {
-                  recExamIds = [...new Set([...recExamIds, ...legRows.map((l) => l.lc_exam_id).filter(Boolean)])];
-                }
-              } catch { /* ignore */ }
-            }
+          const [profRes, targetsRes] = await Promise.all([
+            supabase
+              .from('user_profiles')
+              .select('subscription_tier, subscription_expires_at, free_quiz_used, recommendations, preferred_states, raw_profile_data')
+              .eq('id', session.user.id)
+              .maybeSingle(),
+            supabase
+              .from('user_exam_targets')
+              .select('exam_id, is_primary, status, exam:lc_exams(id, name, category)')
+              .eq('user_id', session.user.id)
+              .eq('status', 'active')
+              .then((r) => r)
+              .catch(() => ({ data: [] })),
+          ]);
 
-            if (examIdToLoad) {
-              try {
-                const res = await fetch(`/api/exams?examId=${encodeURIComponent(examIdToLoad)}`);
-                const json = await res.json();
-                if (json.ok && json.exam) {
-                  setTargetExam(json.exam);
-                  const required = Object.entries(json.exam.subjects || {})
-                    .filter(([, v]) => (v || '').toLowerCase() === 'yes')
-                    .map(([k]) => resolveCanonicalSubjectLabel(k)?.key)
-                    .filter(Boolean);
-                  setAllowedSubjectKeys(new Set(required));
-                }
-              } catch (e) {
-                console.error('Error fetching target exam subjects:', e);
-              }
-            }
-
-            if (recExamIds.length > 0) {
-              try {
-                const [{ data: mapRows }, { data: linked }] = await Promise.all([
-                  supabase.from('lc_exam_quiz_map').select('quiz_id').in('exam_id', recExamIds),
-                  supabase.from('quizzes').select('id').in('lc_exam_id', recExamIds).eq('category', 'Mock Test'),
-                ]);
-                const combined = new Set([
-                  ...(mapRows || []).map((r) => r.quiz_id),
-                  ...(linked || []).map((r) => r.id),
-                ]);
-                if (combined.size > 0) {
-                  setMappedQuizIds(combined);
-                }
-              } catch (e) {
-                console.warn('lc_exam_quiz_map query fallback:', e);
-              }
-            }
-          } else if (!activeExamId) {
-            setShowAll(true);
-          }
+          profileRow = profRes?.data || null;
+          targetRows = targetsRes?.data || [];
+          if (profileRow) setProfile(profileRow);
 
           // Fetch user's previous attempts to compute completion status & score
           try {
@@ -140,6 +135,96 @@ export default function QuizCenter() {
           } catch (e) {
             console.warn('Error fetching quiz attempts:', e);
           }
+        }
+
+        const recs = Array.isArray(profileRow?.recommendations) ? profileRow.recommendations : [];
+        const sortedTargets = [...targetRows].sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)));
+
+        // Build user's defined exam scope (explicit user_exam_targets + profiling recommendations)
+        const rawIds = activeExamId
+          ? [activeExamId]
+          : [
+              ...sortedTargets.map((t) => t.exam_id),
+              ...recs.flatMap((r) => [r.lc_exam_id, r.exam_id]),
+            ].filter(Boolean);
+
+        const { validUuids, legacyToUuid } = await resolveLegacyExamIds(supabase, rawIds);
+        const recExamIds = [...validUuids];
+
+        if (activeExamId) {
+          const resolvedActiveUuid = UUID_RE.test(activeExamId)
+            ? activeExamId
+            : (legacyToUuid.get(activeExamId) || recExamIds[0] || null);
+          setActiveExamUuid(resolvedActiveUuid);
+
+          const examMeta = await fetchTargetExamMeta(supabase, activeExamId, resolvedActiveUuid);
+          setTargetExam(examMeta || { id: resolvedActiveUuid || activeExamId, name: 'Selected Exam', subjects: {} });
+        } else {
+          setActiveExamUuid(null);
+
+          // Assemble deduplicated list of user's target & recommended exams
+          const seen = new Set();
+          const definedList = [];
+          for (const t of sortedTargets) {
+            const uuid = UUID_RE.test(String(t.exam_id)) ? t.exam_id : (legacyToUuid.get(t.exam_id) || null);
+            const name = t.exam?.name || '';
+            const key = uuid || name.toLowerCase();
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            definedList.push({ id: t.exam_id, lcExamId: uuid, name, isPrimary: Boolean(t.is_primary) });
+          }
+          for (const r of recs) {
+            const rawId = r.lc_exam_id || r.exam_id;
+            const uuid = UUID_RE.test(String(rawId)) ? rawId : (legacyToUuid.get(rawId) || null);
+            const name = r.exam_name || r.name || '';
+            const key = uuid || name.toLowerCase();
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            definedList.push({ id: rawId, lcExamId: uuid, name, isPrimary: false });
+          }
+          setUserExams(definedList);
+
+          const primaryOrFirst = definedList[0];
+          if (primaryOrFirst) {
+            const examMeta = await fetchTargetExamMeta(supabase, primaryOrFirst.id, primaryOrFirst.lcExamId);
+            setTargetExam(examMeta || { id: primaryOrFirst.lcExamId || primaryOrFirst.id, name: primaryOrFirst.name, subjects: {} });
+          } else {
+            setTargetExam(null);
+            setShowAll(true);
+          }
+        }
+
+        if (recExamIds.length > 0) {
+          try {
+            const [{ data: mapRows }, { data: linked }] = await Promise.all([
+              supabase.from('lc_exam_quiz_map').select('quiz_id, exam_id').in('exam_id', recExamIds),
+              supabase.from('quizzes').select('id, lc_exam_id').in('lc_exam_id', recExamIds).eq('category', 'Mock Test'),
+            ]);
+            const combined = new Set([
+              ...(mapRows || []).map((r) => r.quiz_id),
+              ...(linked || []).map((r) => r.id),
+            ]);
+            const byExam = new Map();
+            for (const r of mapRows || []) {
+              if (!r.exam_id || !r.quiz_id) continue;
+              if (!byExam.has(r.exam_id)) byExam.set(r.exam_id, new Set());
+              byExam.get(r.exam_id).add(r.quiz_id);
+            }
+            for (const r of linked || []) {
+              if (!r.lc_exam_id || !r.id) continue;
+              if (!byExam.has(r.lc_exam_id)) byExam.set(r.lc_exam_id, new Set());
+              byExam.get(r.lc_exam_id).add(r.id);
+            }
+            setMappedQuizIds(combined);
+            setMappedQuizByExam(byExam);
+          } catch (e) {
+            console.warn('lc_exam_quiz_map query fallback:', e);
+            setMappedQuizIds(new Set());
+            setMappedQuizByExam(new Map());
+          }
+        } else {
+          setMappedQuizIds(new Set());
+          setMappedQuizByExam(new Map());
         }
 
         // Fetch mock tests
@@ -171,35 +256,52 @@ export default function QuizCenter() {
   const freeQuizUsed = isTesterModeActive() ? false : !!profile?.free_quiz_used;
   const quizAccess = canTakeQuiz(tier, freeQuizUsed);
 
-  // Recommended exam names for fallback matching when lc_exam_quiz_map is sparse
-  const recommendedExamNames = useMemo(() => {
-    const recs = profile?.recommendations || [];
-    return recs
-      .map((r) => (r.exam_name || r.name || '').toLowerCase().trim())
-      .filter((n) => n.length > 3);
-  }, [profile]);
+  const userExamUuids = useMemo(
+    () => new Set(userExams.map((e) => e.lcExamId).filter(Boolean)),
+    [userExams]
+  );
 
-  // Group by subject taxonomy
+  const userExamNames = useMemo(
+    () => userExams.map((e) => e.name).filter((n) => n && n.trim().length > 1),
+    [userExams]
+  );
+
+  // Group by subject taxonomy strictly within the active exam or user-defined scope
   const groups = useMemo(() => {
     const map = new Map();
     for (const quiz of quizzes) {
       const canonical = resolveCanonicalSubjectLabel(quiz.subject);
       if (!showAll) {
-        // Never show another state's mock tests (e.g. West Bengal Police for a Uttarakhand user)
-        if (profile && !isJobStateCompatible({ title: quiz.title, body: quiz.exam_name }, profile)) {
-          continue;
-        }
-        if (mappedQuizIds && mappedQuizIds.size > 0) {
-          const titleLow = `${quiz.title || ''} ${quiz.exam_name || ''}`.toLowerCase();
-          const nameMatched = recommendedExamNames.some((n) => titleLow.includes(n));
-          if (!mappedQuizIds.has(quiz.id) && !nameMatched) continue;
-        } else if (recommendedExamNames.length > 0) {
-          const titleLow = `${quiz.title || ''} ${quiz.exam_name || ''}`.toLowerCase();
-          const nameMatched = recommendedExamNames.some((n) => titleLow.includes(n));
-          const subjectMatched = allowedSubjectKeys && canonical && allowedSubjectKeys.has(canonical.key);
-          if (!nameMatched && !subjectMatched) continue;
-        } else if (allowedSubjectKeys && canonical && !allowedSubjectKeys.has(canonical.key)) {
-          continue;
+        if (activeExamId) {
+          // Strict niche isolation: show ONLY quizzes belonging to activeExamId
+          const directUuidMatch =
+            (mappedQuizIds && mappedQuizIds.has(quiz.id)) ||
+            (activeExamUuid && quiz.lc_exam_id === activeExamUuid);
+          const strictNameFallback =
+            (!mappedQuizIds || mappedQuizIds.size === 0) &&
+            targetExam?.name &&
+            matchesExamNameStrict(quiz, [targetExam.name]);
+          if (!directUuidMatch && !strictNameFallback) continue;
+        } else {
+          // Never show another state's mock tests (e.g. West Bengal Police for a Uttarakhand user)
+          if (profile && !isJobStateCompatible({ title: quiz.title, body: quiz.exam_name }, profile)) {
+            continue;
+          }
+          if (selectedUserExamKey) {
+            const picked = userExams.find((e) => (e.lcExamId || e.id || e.name) === selectedUserExamKey);
+            const pickedMapped = picked?.lcExamId ? mappedQuizByExam.get(picked.lcExamId) : null;
+            const directMatch =
+              (pickedMapped && pickedMapped.has(quiz.id)) ||
+              (picked?.lcExamId && quiz.lc_exam_id === picked.lcExamId);
+            const strictNameMatch = picked?.name && matchesExamNameStrict(quiz, [picked.name]);
+            if (!directMatch && !strictNameMatch) continue;
+          } else if (userExams.length > 0) {
+            const directMatch =
+              (mappedQuizIds && mappedQuizIds.has(quiz.id)) ||
+              (quiz.lc_exam_id && userExamUuids.has(quiz.lc_exam_id));
+            const strictNameMatch = userExamNames.length > 0 && matchesExamNameStrict(quiz, userExamNames);
+            if (!directMatch && !strictNameMatch) continue;
+          }
         }
       }
       const key = canonical?.key || quiz.subject || 'uncategorized';
@@ -214,7 +316,7 @@ export default function QuizCenter() {
       map.get(key).quizzes.push(quiz);
     }
     return [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
-  }, [quizzes, allowedSubjectKeys, mappedQuizIds, recommendedExamNames, profile, showAll]);
+  }, [quizzes, activeExamId, activeExamUuid, targetExam, mappedQuizIds, mappedQuizByExam, userExams, userExamUuids, userExamNames, selectedUserExamKey, profile, showAll]);
 
   const activeGroup = groups.find((g) => g.key === activeSubjectKey) || null;
 
@@ -251,7 +353,10 @@ export default function QuizCenter() {
 
   const openSubject = (key) => {
     setSearchText('');
-    setSearchParams(key ? { subject: key } : {});
+    const next = {};
+    if (activeExamId) next.exam = activeExamId;
+    if (key) next.subject = key;
+    setSearchParams(next, { replace: true, state: location.state });
   };
 
   // Determine user's test status
@@ -386,6 +491,7 @@ export default function QuizCenter() {
         {/* Action Button: Start Test / Resume Test (VeerNXT Brand Green) */}
         <Link
           to={`/quiz/${quiz.id}`}
+          state={{ from: location.pathname + location.search }}
           style={{
             textDecoration: 'none',
             background: status.type === 'in_progress' ? '#ca8a04' : status.type === 'completed' ? '#15803d' : '#0d4a2b',
@@ -451,6 +557,7 @@ export default function QuizCenter() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             {activeGroup ? (
               <button
+                type="button"
                 onClick={() => openSubject(null)}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
@@ -463,18 +570,19 @@ export default function QuizCenter() {
                 <ArrowLeft size={15} /> Back to All Subjects
               </button>
             ) : (
-              <Link
-                to={location.state?.from || "/learning-center"}
+              <button
+                type="button"
+                onClick={handleBack}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
                   background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px',
                   padding: '0.55rem 1.15rem', color: '#1e293b', fontSize: '0.82rem', fontWeight: 700,
-                  textDecoration: 'none', boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                  cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <ArrowLeft size={15} /> Back to Learning Center
-              </Link>
+                <ArrowLeft size={15} /> {getBackButtonLabel(backTarget, hasBrowserHistory)}
+              </button>
             )}
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>
@@ -547,31 +655,82 @@ export default function QuizCenter() {
             </div>
           </div>
 
-          {targetExam && (
-            <div style={{
-              marginTop: '1.5rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              background: '#f0fdf4',
-              border: '1px solid #bcf0da',
-              borderRadius: '8px',
-              padding: '0.5rem 1.15rem',
-              fontSize: '0.82rem',
-              color: '#15803d',
-              fontWeight: 700,
-            }}>
-              <span>{showAll ? 'Showing all mock tests' : activeExamId ? `🎯 Focused for: ${targetExam.name}` : '🎯 Focused for your recommended exams'}</span>
-              <button
-                type="button"
-                onClick={() => setShowAll((v) => !v)}
-                style={{
-                  background: 'none', border: 'none', color: '#0d4a2b',
-                  cursor: 'pointer', fontSize: '0.78rem', fontWeight: 800, textDecoration: 'underline', padding: 0
-                }}
-              >
-                {showAll ? (activeExamId ? `Only ${targetExam.name}` : 'Only recommended tests') : 'Show all tests'}
-              </button>
+          {(targetExam || userExams.length > 0) && (
+            <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'flex-start' }}>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                background: '#f0fdf4',
+                border: '1px solid #bcf0da',
+                borderRadius: '8px',
+                padding: '0.5rem 1.15rem',
+                fontSize: '0.82rem',
+                color: '#15803d',
+                fontWeight: 700,
+              }}>
+                <span>
+                  {showAll
+                    ? 'Showing all mock tests'
+                    : activeExamId
+                      ? `🎯 Focused for: ${targetExam?.name || 'Selected Exam'}`
+                      : '🎯 Focused for your recommended exams'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  style={{
+                    background: 'none', border: 'none', color: '#0d4a2b',
+                    cursor: 'pointer', fontSize: '0.78rem', fontWeight: 800, textDecoration: 'underline', padding: 0
+                  }}
+                >
+                  {showAll ? (activeExamId ? `Only ${targetExam?.name || 'this exam'}` : 'Only recommended tests') : 'Show all tests'}
+                </button>
+              </div>
+
+              {!activeExamId && !showAll && userExams.length > 1 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUserExamKey(null)}
+                    style={{
+                      border: selectedUserExamKey === null ? '1px solid #0d4a2b' : '1px solid #cbd5e1',
+                      background: selectedUserExamKey === null ? '#0d4a2b' : '#ffffff',
+                      color: selectedUserExamKey === null ? '#ffffff' : '#334155',
+                      borderRadius: '999px',
+                      padding: '0.3rem 0.75rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    All My Exams
+                  </button>
+                  {userExams.map((ex) => {
+                    const key = ex.lcExamId || ex.id || ex.name;
+                    const active = selectedUserExamKey === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSelectedUserExamKey(key)}
+                        style={{
+                          border: active ? '1px solid #0d4a2b' : '1px solid #cbd5e1',
+                          background: active ? '#0d4a2b' : '#ffffff',
+                          color: active ? '#ffffff' : '#334155',
+                          borderRadius: '999px',
+                          padding: '0.3rem 0.75rem',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {ex.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -640,8 +799,45 @@ export default function QuizCenter() {
             border: '1px solid #e2e8f0', borderRadius: '16px', boxShadow: '0 4px 16px rgba(0,0,0,0.03)'
           }}>
             <Brain size={48} color="#cbd5e1" style={{ marginBottom: '1rem' }} />
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem 0' }}>No Mock Tests Found</h3>
-            <p style={{ color: '#64748b', fontSize: '0.88rem', margin: 0 }}>Try selecting a different category tab or clear your search query.</p>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.5rem 0' }}>
+              {activeExamId && !showAll && targetExam
+                ? `No Mock Tests available for ${targetExam.name} yet`
+                : 'No Mock Tests Found'}
+            </h3>
+            <p style={{ color: '#64748b', fontSize: '0.88rem', margin: '0 auto 1.25rem', maxWidth: '520px' }}>
+              {activeExamId && !showAll
+                ? 'We have not added mock test papers for this exam yet. Check previous year papers for this exam or view all available mock tests.'
+                : 'Try selecting a different category tab or clear your search query.'}
+            </p>
+            {!showAll && (activeExamId || userExams.length > 0) && (
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                {activeExamId && (
+                  <Link
+                    to={`/pyq-center?exam=${encodeURIComponent(activeExamId)}`}
+                    state={{ from: location.pathname + location.search }}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                      background: '#ffffff', color: '#0d4a2b', border: '1.5px solid #0d4a2b',
+                      borderRadius: '10px', padding: '0.65rem 1.25rem', fontSize: '0.85rem',
+                      fontWeight: 800, textDecoration: 'none',
+                    }}
+                  >
+                    <ScrollText size={15} /> Browse Past Year Papers (PYQs)
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAll(true)}
+                  style={{
+                    background: '#0d4a2b', color: '#ffffff', border: 'none',
+                    borderRadius: '10px', padding: '0.65rem 1.35rem', fontSize: '0.85rem',
+                    fontWeight: 800, cursor: 'pointer',
+                  }}
+                >
+                  View Complete Catalog
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '1.5rem' }}>

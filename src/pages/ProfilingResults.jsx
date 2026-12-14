@@ -284,12 +284,12 @@ const ExamPrepSection = ({ exam }) => {
           <div className="pr-prep-col-title"><PlayCircle size={13} /> MOCK TESTS</div>
           <div className="pr-prep-links">
             {quizzes.length === 0 && (
-              <Link to={(exam.lc_exam_id || exam.exam_id) ? `/quiz-center?exam=${encodeURIComponent(exam.lc_exam_id || exam.exam_id)}` : '/quiz-center'} className="pr-prep-link">
+              <Link to={(exam.lc_exam_id || exam.exam_id) ? `/quiz-center?exam=${encodeURIComponent(exam.lc_exam_id || exam.exam_id)}` : '/quiz-center'} state={{ from: window.location.pathname + window.location.search }} className="pr-prep-link">
                 <PlayCircle size={13} /> <span>Browse Mock Tests</span>
               </Link>
             )}
             {quizzes.map(quiz => (
-              <Link key={quiz.id} to={`/quiz/${quiz.id}`} className="pr-prep-link">
+              <Link key={quiz.id} to={`/quiz/${quiz.id}`} state={{ from: window.location.pathname + window.location.search }} className="pr-prep-link">
                 <PlayCircle size={13} /> <span>{quiz.title}</span>
               </Link>
             ))}

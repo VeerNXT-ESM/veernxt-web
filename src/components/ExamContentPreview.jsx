@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { FileText, BookOpen, ScrollText, ListChecks, PlayCircle, Lock, Unlock, RefreshCw, ArrowRight, CheckCircle2, Check, X, Crown, ChevronRight, Shield } from 'lucide-react';
 import { isResourceLockedForUser, canTakeQuiz, isTierAtLeast } from '../lib/subscriptionAccess';
 import { useExamContent } from '../hooks/useExamContent';
@@ -348,13 +348,14 @@ export function IntroManualTile({ intro, locked, onOpen }) {
   );
 }
 
-function QuizRow({ quiz, examName, locked, examId }) {
+function QuizRow({ quiz, examName, locked, examId, backTo }) {
   const isFallbackMock = quiz.id && String(quiz.id).startsWith('mock-');
   const targetUrl = quiz.link || (isFallbackMock ? `/quiz-center?exam=${encodeURIComponent(examId || examName || '')}` : `/quiz/${quiz.id}`);
 
   return (
     <Link
       to={targetUrl}
+      state={backTo ? { from: backTo } : undefined}
       style={{
         display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.65rem 0.9rem',
         borderRadius: 'var(--radius-sm, 10px)', textDecoration: 'none', color: 'inherit',
@@ -412,6 +413,8 @@ function QuizRow({ quiz, examName, locked, examId }) {
  * is unaffected — Dashboard.jsx opts into both for its 5-category view.
  */
 const ExamContentPreview = ({ examId, examName, careerTrack, tier, freeQuizUsed, splitPyqQuiz = false, showEmptyCategories = false, variant = 'tiles', categories = null, showMockTests = true }) => {
+  const location = useLocation();
+  const currentPageBack = location.pathname + location.search;
   const { byCategory, quizzes, intro, completedResourceIds, markAsCompleted, loading, error } = useExamContent(examName, careerTrack, examId);
 
   // Where the reader's own Back button should return to: the "list" variant
@@ -476,6 +479,7 @@ const ExamContentPreview = ({ examId, examName, careerTrack, tier, freeQuizUsed,
               {key === 'PYQ' && (
                 <Link
                   to={`/pyq-center?exam=${encodeURIComponent(examId || examName || '')}`}
+                  state={{ from: currentPageBack }}
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '0.5rem 0.9rem',
                     borderRadius: '8px', textDecoration: 'none', color: 'var(--c-green, #166534)',
@@ -501,10 +505,12 @@ const ExamContentPreview = ({ examId, examName, careerTrack, tier, freeQuizUsed,
                 examName={examName}
                 examId={examId}
                 locked={!quizAccess.allowed}
+                backTo={currentPageBack}
               />
             ))}
             <Link
               to={`/quiz-center?exam=${examId || examName}`}
+              state={{ from: currentPageBack }}
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '0.5rem 0.9rem',
                 borderRadius: '8px', textDecoration: 'none', color: 'var(--c-green, #166534)',

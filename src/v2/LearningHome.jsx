@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Search, ChevronLeft, ChevronRight, GraduationCap, BookOpen, Target, FileText } from 'lucide-react';
 import SectionBanner from './SectionBanner';
 import { GroupTile } from './ExamCard';
@@ -48,6 +48,7 @@ function Row({ level, items, loading, buildTo, imageCategory }) {
 export default function LearningHome() {
   useSeo({ noindex: true });
   const navigate = useNavigate();
+  const location = useLocation();
   const { catalog, loading, error } = useExamCatalog();
   const [query, setQuery] = useState('');
 
@@ -96,7 +97,7 @@ export default function LearningHome() {
               </>
             );
             return f.to
-              ? <Link key={f.title} to={f.to} className="v2-feature">{body}</Link>
+              ? <Link key={f.title} to={f.to} state={{ from: location.pathname + location.search }} className="v2-feature">{body}</Link>
               : <div key={f.title} className="v2-feature">{body}</div>;
           })}
         </div>

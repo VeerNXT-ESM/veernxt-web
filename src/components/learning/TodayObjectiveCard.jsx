@@ -1,8 +1,9 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Target, ArrowRight, CheckCircle2, PlayCircle, BookOpen } from 'lucide-react';
 
 const TodayObjectiveCard = ({ examId, examName, objective, compact = false }) => {
+  const location = useLocation();
   // objective structure:
   // { type: 'read' | 'quiz' | 'complete', title: string, subtitle?: string, targetUrl: string, completedCount?: number, totalCount?: number }
 
@@ -83,7 +84,7 @@ const TodayObjectiveCard = ({ examId, examName, objective, compact = false }) =>
           {subtitle && <p className="today-obj-sub">{subtitle}</p>}
         </div>
 
-        <Link to={targetUrl} className="today-obj-cta">
+        <Link to={targetUrl} state={{ from: location.pathname + location.search }} className="today-obj-cta">
           <span>{type === 'complete' ? 'Review Progress' : type === 'quiz' ? 'Start Test' : 'Read Now'}</span>
           <ArrowRight size={15} />
         </Link>
