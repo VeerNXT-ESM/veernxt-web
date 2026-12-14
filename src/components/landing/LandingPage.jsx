@@ -48,7 +48,7 @@ const NavBar = () => {
           <img
             src="/logo.png"
             alt="VeerNXT"
-            className="h-9 md:h-11 w-auto object-contain brightness-0 invert"
+            className="h-9 md:h-11 w-auto object-contain"
           />
         </Link>
 
@@ -666,7 +666,7 @@ const LandingFooter = () => {
         <div className="grid md:grid-cols-3 gap-12 mb-12">
           <div className="space-y-4">
             <div className="flex items-center gap-2.5">
-              <img src="/logo.png" alt="VeerNXT" className="w-8 h-8 object-contain brightness-0 invert" />
+              <img src="/logo.png" alt="VeerNXT" className="w-8 h-8 object-contain" />
               <span className="text-xl font-black tracking-tight">VeerNXT</span>
             </div>
             <p className="text-gray-300 text-sm leading-relaxed max-w-xs">
