@@ -724,9 +724,6 @@ const LandingFooter = () => {
 
         <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="text-xs text-gray-400">{t('landing.footer.copy')}</p>
-          <div className="text-xs font-bold tracking-widest text-[#9fd372] uppercase">
-            {t('landing.footer.builtBy')}
-          </div>
         </div>
       </div>
     </footer>
