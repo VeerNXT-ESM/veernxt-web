@@ -91,7 +91,9 @@ export function extractExamAliases(examName) {
 
 /**
  * Strict matching for unlinked quizzes or PYQs (where lc_exam_id is null or unchecked).
- * Never matches an item whose lc_exam_id already points to another exam UUID.
+ * Checks exam_name, title, and source_file/filename so unlinked records with missing
+ * or generic exam_name tags can still be matched accurately without cross-leaking
+ * items whose lc_exam_id already points to another exam UUID.
  */
 export function matchesExamNameStrict(item, examNames, { allowLinkedMismatch = false } = {}) {
   if (!item) return false;
@@ -103,7 +105,8 @@ export function matchesExamNameStrict(item, examNames, { allowLinkedMismatch = f
   const namesList = Array.isArray(examNames) ? examNames : [examNames];
   const itemExamNorm = normalizeExamText(item.exam_name);
   const itemTitleNorm = normalizeExamText(item.title);
-  const combinedNorm = `${itemExamNorm} ${itemTitleNorm}`.trim();
+  const itemSourceNorm = normalizeExamText(String(item.source_file || '').replace(/\.(json|docx?|pdf)$/i, ' '));
+  const combinedNorm = `${itemExamNorm} ${itemTitleNorm} ${itemSourceNorm}`.trim();
 
   if (!combinedNorm) return false;
 
@@ -125,6 +128,7 @@ export function matchesExamNameStrict(item, examNames, { allowLinkedMismatch = f
       const re = new RegExp(`(?:^|\\s)${escapeRegExp(alias)}(?:\\s|$)`);
       if (itemExamNorm && re.test(itemExamNorm)) return true;
       if (itemTitleNorm && !itemExamNorm && re.test(itemTitleNorm)) return true;
+      if (itemSourceNorm && re.test(itemSourceNorm)) return true;
       // For concise acronyms/exam codes (like NDA, AFCAT, CDS, IBPS Clerk, SSC GD),
       // also allow word-boundary match in combined text when exam_name is descriptive
       // like "DEFENCE UPSC NDA 10 YEARS PYQ ...".

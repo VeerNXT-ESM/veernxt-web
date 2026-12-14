@@ -64,6 +64,21 @@ test('NDA exam matching matches real NDA PYQs and never leaks Secondary / Comman
     false,
     'Items explicitly linked to a different lc_exam_id must never leak via text matching'
   );
+
+  // Unlinked row with null exam_name detected via source_file filename
+  assert.equal(
+    matchesExamNameStrict(
+      {
+        lc_exam_id: null,
+        title: 'SSC Junior Engineer Exam Paper',
+        exam_name: null,
+        source_file: 'PYPs_SSC_Scientific_Assistant_(IMD)_Fallback_Extracted_2.json',
+      },
+      ['SSC Scientific Assistant (IMD)']
+    ),
+    true,
+    'Unlinked items with null exam_name should resolve cleanly from source_file'
+  );
 });
 
 test('QuizCenter.jsx and PyqCenter.jsx enforce strict exam & user-defined scoping with no random fallback', () => {
