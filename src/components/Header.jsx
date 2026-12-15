@@ -24,6 +24,7 @@ const Header = () => {
 
   const handleLogout = async () => {
     localStorage.removeItem('employer_session');
+    localStorage.removeItem('veernxt_profiling_draft_v1');
     await supabase.auth.signOut();
     navigate('/');
   };

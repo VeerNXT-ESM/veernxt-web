@@ -839,7 +839,7 @@ const Login = () => {
         </div>
 
         <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--ios-text)', marginBottom: '0.3rem', letterSpacing: '-0.01em' }}>VeerNXT Access</h1>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', fontSize: '0.9rem' }}>National employment portal for veteran transitioning &amp; hiring</p>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem', fontSize: '0.9rem' }}>National portal for career transition and Ex-servicemen empowerment</p>
 
         {/* Role Selector */}
         <div style={{ marginBottom: '1.5rem' }}>

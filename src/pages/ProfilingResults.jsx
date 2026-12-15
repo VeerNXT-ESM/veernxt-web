@@ -1283,7 +1283,7 @@ const ProfilingResults = () => {
           <Card as={Link} to="/financial-guidance" interactive className="pr-launch-card">
             <div className="pr-launch-icon"><Award size={22} /></div>
             <div className="pr-launch-body">
-              <h4>Seva Nidhi &amp; Corpus Planner</h4>
+              <h4>Gratuity, Pension &amp; Retirement Corpus Planner</h4>
               <p>Get a customized Rupee-level allocation plan and Financial Coach briefing.</p>
             </div>
             <ArrowRight size={18} className="pr-launch-arrow" />

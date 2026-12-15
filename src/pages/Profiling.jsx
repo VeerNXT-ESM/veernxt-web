@@ -117,13 +117,23 @@ const FINANCIAL_GOALS_OPTIONS = [
 
 const DRAFT_KEY = 'veernxt_profiling_draft_v1';
 
+const isSyntheticPhoneEmail = (val) => {
+  const s = String(val || '').trim().toLowerCase();
+  if (!s) return true;
+  if (/^\+?\d{10,15}(\+employer)?@(veernxt\.in|gmail\.com)$/i.test(s)) return true;
+  if (s.endsWith('@veernxt.in') && /^\+?\d{7,}/.test(s)) return true;
+  return false;
+};
+
 const Profiling = () => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [showFullApplication, setShowFullApplication] = useState(false);
-  const { hasDraft, loadDraft, saveDraft, clearDraft } = useLocalDraft(DRAFT_KEY);
-  const [draftPrompt, setDraftPrompt] = useState(() => (hasDraft ? 'pending' : null)); // null | 'pending'
+  const [sessionUserId, setSessionUserId] = useState(null);
+  const [userChecked, setUserChecked] = useState(false);
+  const { loadDraft, saveDraft, clearDraft } = useLocalDraft(DRAFT_KEY);
+  const [draftPrompt, setDraftPrompt] = useState(null); // null | 'pending'
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -177,16 +187,30 @@ const Profiling = () => {
   useEffect(() => {
     const fetchUser = async () => {
       const { data: { session } } = await supabase.auth.getSession();
+      const userId = session?.user?.id || null;
+      setSessionUserId(userId);
+
+      // Only offer to resume a saved draft if it explicitly belongs to this signed-in user.
+      const existingDraft = loadDraft();
+      if (existingDraft) {
+        if (userId && existingDraft.userId === userId) {
+          setDraftPrompt('pending');
+        } else {
+          // Stale or different user's draft — clear so a new user never inherits old data.
+          clearDraft();
+          setDraftPrompt(null);
+        }
+      }
 
       if (session?.user) {
+        const safeEmail = isSyntheticPhoneEmail(session.user.email) ? '' : session.user.email;
         setFormData(prev => ({
           ...prev,
           fullName: session.user.user_metadata?.full_name || prev.fullName,
-          email: session.user.email || prev.email,
+          email: safeEmail || prev.email,
         }));
       }
 
-      const userId = session?.user?.id;
       if (userId && userId !== '00000000-0000-0000-0000-000000000000') {
         const { data: profile } = await supabase
           .from('user_profiles')
@@ -198,6 +222,9 @@ const Profiling = () => {
           const cleanData = Object.fromEntries(
             Object.entries(profile.raw_profile_data).map(([k, v]) => [k, v === null || v === undefined ? '' : v])
           );
+          if (isSyntheticPhoneEmail(cleanData.email)) {
+            cleanData.email = '';
+          }
 
           // Parse dateOfBirth into dobYear, dobMonth, dobDay if not present
           if (cleanData.dateOfBirth && (!cleanData.dobYear || !cleanData.dobMonth || !cleanData.dobDay)) {
@@ -224,16 +251,18 @@ const Profiling = () => {
           }));
         }
       }
+      setUserChecked(true);
     };
     fetchUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Autosave whenever an answer changes, once the draft prompt is resolved.
+  // Autosave whenever an answer changes, once the user & draft prompt are resolved.
   useEffect(() => {
-    if (draftPrompt === 'pending') return;
-    saveDraft({ formData, currentStep });
+    if (!userChecked || draftPrompt === 'pending' || !sessionUserId) return;
+    saveDraft({ userId: sessionUserId, formData, currentStep });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, currentStep, draftPrompt]);
+  }, [formData, currentStep, draftPrompt, userChecked, sessionUserId]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -800,7 +829,7 @@ const Profiling = () => {
         totalSteps={TOTAL_STEPS}
         title={
           currentStep === 10 && formData.servicePhase === 'Paramilitary / CAPF'
-            ? 'Which arm/corps/branch/wing/cadre were you posted at?'
+            ? 'Which arm/corps/branch/wing/cadre were you part of?'
             : currentStep === 11 && formData.servicePhase === 'Paramilitary / CAPF'
             ? 'What was your role/appointment/trade/specialisation?'
             : QUESTION_TITLES[currentStep]

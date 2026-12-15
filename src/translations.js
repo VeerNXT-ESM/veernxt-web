@@ -146,14 +146,14 @@ export const resources = {
           "c2_st": "SEBI-Compliant Ecosystem",
           "c2_d": "Wealth management, corpus consolidation, and investment advisory services are executed exclusively through government-regulated financial entities.",
           "c3_t": "Impact Driven",
-          "c3_st": "Built for Agniveers.",
+          "c3_st": "Built for ESM.",
           "c3_d": "Retired personnel are currently onboarded and are utilizing the platform to execute their career and financial milestones."
         },
         "employer": {
           "badge": "HIRING PARTNERS",
           "title_1": "Employer",
           "title_2": "Portal Live",
-          "desc": "The VeerNXT Employer Portal is now live. Connect with highly disciplined, pre-verified veteran talent. Designed as an exclusive professional network for armed forces personnel, employers can seamlessly search through Agniveer profiles, review their experience, and contact them directly to build their next elite team."
+          "desc": "The VeerNXT Employer Portal is now live. Connect with highly disciplined, pre-verified veteran talent. Designed as an exclusive professional network for armed forces personnel, employers can seamlessly search through Ex-Servicemen of Armed Forces, Paramilitary Forces, and Agniveer profiles, review their experience, and contact them directly to build their next elite team."
         },
         "cta": {
           "title_1": "Secure Your",
@@ -167,7 +167,7 @@ export const resources = {
           "coming_play": "Coming soon to"
         },
         "footer": {
-          "desc": "India's first Defence Reintegration platform — guiding Agniveers and ex-servicemen toward careers, skills, and a future they deserve.",
+          "desc": "India's first Defence Reintegration platform — guiding Ex-Servicemen of Armed Forces, Paramilitary Forces and Agniveers toward careers, skills, and a future they deserve.",
           "contact": "Contact",
           "legal": "Legal",
           "privacy": "Privacy Policy",
@@ -686,7 +686,7 @@ export const resources = {
           "c2_st": "SEBI-Compliant Ecosystem",
           "c2_d": "Wealth management, corpus consolidation, and investment advisory services are executed exclusively through government-regulated financial entities.",
           "c3_t": "Impact Driven",
-          "c3_st": "Built for Agniveers.",
+          "c3_st": "Built for ESM.",
           "c3_d": "Retired personnel are currently onboarded and are utilizing the platform to execute their career and financial milestones."
         },
         "employer": {
@@ -707,7 +707,7 @@ export const resources = {
           "coming_play": "Coming soon to"
         },
         "footer": {
-          "desc": "India's first Defence Reintegration platform — guiding Agniveers and ex-servicemen toward careers, skills, and a future they deserve.",
+          "desc": "India's first Defence Reintegration platform — guiding Ex-Servicemen of Armed Forces, Paramilitary Forces and Agniveers toward careers, skills, and a future they deserve.",
           "contact": "Contact",
           "legal": "Legal",
           "privacy": "Privacy Policy",
@@ -1046,7 +1046,7 @@ export const resources = {
           "c2_st": "SEBI-Compliant Ecosystem",
           "c2_d": "Wealth management, corpus consolidation, and investment advisory services are executed exclusively through government-regulated financial entities.",
           "c3_t": "Impact Driven",
-          "c3_st": "Built for Agniveers.",
+          "c3_st": "Built for ESM.",
           "c3_d": "Retired personnel are currently onboarded and are utilizing the platform to execute their career and financial milestones."
         },
         "employer": {
@@ -1067,7 +1067,7 @@ export const resources = {
           "coming_play": "Coming soon to"
         },
         "footer": {
-          "desc": "India's first Defence Reintegration platform — guiding Agniveers and ex-servicemen toward careers, skills, and a future they deserve.",
+          "desc": "India's first Defence Reintegration platform — guiding Ex-Servicemen of Armed Forces, Paramilitary Forces and Agniveers toward careers, skills, and a future they deserve.",
           "contact": "Contact",
           "legal": "Legal",
           "privacy": "Privacy Policy",
@@ -1406,7 +1406,7 @@ export const resources = {
           "c2_st": "SEBI-Compliant Ecosystem",
           "c2_d": "Wealth management, corpus consolidation, and investment advisory services are executed exclusively through government-regulated financial entities.",
           "c3_t": "Impact Driven",
-          "c3_st": "Built for Agniveers.",
+          "c3_st": "Built for ESM.",
           "c3_d": "Retired personnel are currently onboarded and are utilizing the platform to execute their career and financial milestones."
         },
         "employer": {
@@ -1427,7 +1427,7 @@ export const resources = {
           "coming_play": "Coming soon to"
         },
         "footer": {
-          "desc": "India's first Defence Reintegration platform — guiding Agniveers and ex-servicemen toward careers, skills, and a future they deserve.",
+          "desc": "India's first Defence Reintegration platform — guiding Ex-Servicemen of Armed Forces, Paramilitary Forces and Agniveers toward careers, skills, and a future they deserve.",
           "contact": "Contact",
           "legal": "Legal",
           "privacy": "Privacy Policy",

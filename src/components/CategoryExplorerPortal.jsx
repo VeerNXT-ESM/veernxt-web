@@ -1176,18 +1176,30 @@ export default function CategoryExplorerPortal({
   // Helper matchers for qualifications and levels
   const matchesQualification = (exam, qual) => {
     if (!qual || qual === 'all') return true;
-    const text = `${exam.name || ''} ${exam.category || ''} ${exam.qualification || ''} ${exam.eligibility || ''} ${exam.qualification_level || ''} ${exam.minimum_qualification || ''}`.toLowerCase();
+    const text = `${exam.name || ''} ${exam.category || ''} ${exam.educational_qualification || ''} ${exam.qualification || ''} ${exam.eligibility || ''} ${exam.qualification_level || ''} ${exam.minimum_qualification || ''} ${exam.conducting_body?.name || ''}`.toLowerCase();
+    const isMatricOnly = /\b(matric|10th|class\s*10|mts|peon|sub[\s-]*staff|safai|sweeper|attendant|group\s*d|tradesman|gd\s*constable)\b/i.test(text);
+    const is12thOnly = /\b(10\+2|12th|class\s*12|higher\s*secondary|chsl|intermediate|nda|agniveer)\b/i.test(text);
+    const isBanking = /\b(bank|ibps|sbi|rbi|nabard|sebi|sidbi|lic|niacl|gic|rrbs?|co-?op)\b/i.test(text);
+
     if (qual === 'graduate') {
-      return text.includes('graduate') || text.includes('degree') || text.includes('cgl') || text.includes('cpo') || text.includes('post-graduate') || text.includes('bachelor');
+      if (/\b(graduate|graduation|degree|post[\s-]*graduate|bachelor|b\.?tech|b\.?e\.?|ll\.?b|mba|ca|cgl|cpo|cds|capf|afcat|upsc|pcs|psc|civil\s*service)\b/i.test(text)) {
+        return true;
+      }
+      if (isMatricOnly || is12thOnly) return false;
+      if (isBanking) {
+        // Nearly all Indian banking exams (PO, Clerk, SO, Assistant, Grade A/B, Scale I/II/III, AAO, ADO) require a Bachelor's degree
+        return /\b(po|so|clerk|assistant|probationary|specialist|officer|manager|grade\s*[ab]|scale\s*[i123]|aao|ado|apprentice|executive|analyst|auditor|bank|ibps|sbi|rbi|nabard|sebi|sidbi|lic)\b/i.test(text);
+      }
+      return /\b(officer|manager|inspector|sub[\s-]*inspector|executive|analyst|auditor|accountant|judicial|judge|assistant\s*section|grade\s*[ab]|scale\s*[i123]|aao|ado|pgt|tgt|tet|ctet)\b/i.test(text);
     }
     if (qual === '10+2') {
-      return text.includes('10+2') || text.includes('12th') || text.includes('higher secondary') || text.includes('chsl') || text.includes('intermediate') || text.includes('stenographer');
+      return is12thOnly || (!isBanking && /\b(stenographer|ldc|clerk|data\s*entry|deo)\b/i.test(text));
     }
     if (qual === 'matric') {
-      return text.includes('matric') || text.includes('10th') || text.includes('mts') || text.includes('gd') || text.includes('secondary');
+      return isMatricOnly || /\b(secondary|constable|gd|hawaldar|havaldar)\b/i.test(text);
     }
     if (qual === 'technical') {
-      return text.includes('tech') || text.includes('je') || text.includes('engineer') || text.includes('diploma') || text.includes('iti') || text.includes('scientific');
+      return /\b(tech|technical|je|junior\s*engineer|engineer|engineering|diploma|iti|scientific|alp|technician|polytechnic)\b/i.test(text);
     }
     return true;
   };

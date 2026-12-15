@@ -126,7 +126,7 @@ const Hero = () => {
   const hudPillars = [
     { icon: Target, label: 'Eligibility Engine', value: '500+ Govt & Corporate Paths' },
     { icon: BookOpen, label: 'Learning Arena', value: 'Guides, Précis & Mock Tests' },
-    { icon: TrendingUp, label: 'Seva Nidhi Planner', value: 'Corpus & Pension Allocation' },
+    { icon: TrendingUp, label: 'Gratuity & Pension Planner', value: 'Retirement Corpus Allocation' },
     { icon: Briefcase, label: 'ATS CV & Hiring', value: 'Military-to-Corporate Mapping' },
   ];
 
