@@ -244,6 +244,112 @@ export function detectJobStates(job) {
   return found;
 }
 
+export function getCandidateAgeYears(profile) {
+  if (!profile) return null;
+  const rawDob = profile.dateOfBirth
+    || profile.raw_profile_data?.dateOfBirth
+    || (profile.dobYear && profile.dobMonth && profile.dobDay
+      ? `${profile.dobYear}-${String(profile.dobMonth).padStart(2, '0')}-${String(profile.dobDay).padStart(2, '0')}`
+      : null);
+  if (!rawDob) return null;
+  const d = new Date(rawDob);
+  if (isNaN(d.getTime())) return null;
+  return (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+}
+
+function getEffectiveJobMaxAge(profile, baseMaxAge, jobHaystack) {
+  if (!Number.isFinite(baseMaxAge)) return null;
+  if (/\b(no\s*age\s*relaxation|nda|cds|afcat|agniveer|tes)\b/i.test(jobHaystack)) {
+    return baseMaxAge;
+  }
+  const cat = String(profile?.category || profile?.raw_profile_data?.category || 'General').toUpperCase();
+  let catRelax = 0;
+  if (cat === 'OBC') catRelax = 3;
+  else if (cat === 'SC' || cat === 'ST') catRelax = 5;
+  if (String(profile?.disabilityStatus || profile?.raw_profile_data?.disabilityStatus || '').toLowerCase() === 'yes') {
+    catRelax += 10;
+  }
+  const phase = String(profile?.servicePhase || profile?.raw_profile_data?.servicePhase || '').toLowerCase();
+  const isAgniveer = phase.includes('agniveer');
+  const isCapf = phase.includes('capf') || phase.includes('paramilitary');
+  const isEsm = !isAgniveer && !isCapf && (
+    phase.includes('esm') || phase.includes('ex-servicemen') || phase.includes('retired') || phase.includes('discharged')
+  );
+  if (isEsm) {
+    const rawSvc = profile?.serviceYears ?? profile?.years_of_service ?? profile?.raw_profile_data?.serviceYears ?? profile?.raw_profile_data?.totalServiceDuration ?? 0;
+    const svcMatch = String(rawSvc).match(/(\d+(?:\.\d+)?)/);
+    const svcYrs = svcMatch ? Number(svcMatch[1]) : 0;
+    const isGroupA = /\b(upsc|civil service|group[\s-]*a|po\b|probationary|manager|grade\s*[ab]|executive|officer)\b/i.test(jobHaystack);
+    if (isGroupA) return baseMaxAge + 5 + catRelax;
+    return Math.min(baseMaxAge + svcYrs + 3 + catRelax, 50 + (catRelax > 0 ? Math.min(catRelax, 5) : 0));
+  }
+  if (isCapf) return Math.min(baseMaxAge + 5 + catRelax, 45 + (catRelax > 0 ? Math.min(catRelax, 5) : 0));
+  if (isAgniveer) return baseMaxAge + 3 + catRelax;
+  return baseMaxAge + catRelax;
+}
+
+export function isJobAgeCompatible(job, profile) {
+  if (!profile) return true;
+  const age = getCandidateAgeYears(profile);
+  if (age === null) return true;
+  const hay = `${job?.title || ''} ${job?.ai_description || job?.aiDescription || job?.description || ''}`;
+  // Parse ranges like "Age: 18 to 30", "18-27 years", "21 to 32 years"
+  const rangeMatches = [...hay.matchAll(/(?:age(?:\s*limit)?\s*[:\-–]?\s*|\b)(\d{2})\s*(?:to|-|–)\s*(\d{2})\s*(?:years?|yrs?)?/gi)];
+  let minAge = null;
+  let maxAge = null;
+  for (const m of rangeMatches) {
+    const lo = Number(m[1]);
+    const hi = Number(m[2]);
+    if (lo >= 16 && lo <= 40 && hi >= lo && hi <= 65) {
+      minAge = minAge === null ? lo : Math.min(minAge, lo);
+      maxAge = maxAge === null ? hi : Math.max(maxAge, hi);
+    }
+  }
+  if (maxAge === null) {
+    const maxOnly = hay.match(/(?:max(?:imum)?|upper)\s*age(?:\s*limit)?\s*[:\-–]?\s*(\d{2})\s*(?:years?|yrs?)?/i);
+    if (maxOnly) {
+      const hi = Number(maxOnly[1]);
+      if (hi >= 18 && hi <= 65) maxAge = hi;
+    }
+  }
+  if (minAge !== null && age < minAge - 0.5) return false;
+  if (maxAge !== null) {
+    const effectiveMax = getEffectiveJobMaxAge(profile, maxAge, hay);
+    if (effectiveMax !== null && age > effectiveMax) return false;
+  }
+  return true;
+}
+
+export function isJobQualificationCompatible(job, profile) {
+  if (!profile) return true;
+  const qual = String(profile.highestQualification || profile.education_level || profile.raw_profile_data?.highestQualification || '').toLowerCase();
+  if (!qual) return true;
+  const userTier = qual.includes('post') ? 4
+    : (qual.includes('grad') || qual.includes('bachelor') || qual.includes('degree')) ? 3
+      : (qual.includes('12') || qual.includes('diploma') || qual.includes('10+2')) ? 2
+        : 1;
+
+  const text = `${job?.title || ''} ${job?.ai_description || job?.aiDescription || ''}`.toLowerCase();
+  const hasLowerAlt = /\b(10th|12th|10\+2|matric|higher\s*secondary|iti|diploma)\b/i.test(text);
+  // Only reject when a listing clearly requires Graduate/Post-Graduate without 10th/12th/ITI/Diploma paths
+  if (!hasLowerAlt) {
+    if (/\b(post[\s-]*graduate|master'?s\s*degree|m\.?tech|mba|ll\.?m)\b/i.test(text) && userTier < 4) {
+      return false;
+    }
+    if (/\b(graduate|graduation|bachelor|b\.?tech|b\.?e\.?|ll\.?b|mbbs|ca|cma)\b/i.test(text) && userTier < 3) {
+      return false;
+    }
+  }
+  if (userTier < 2 && /\b(12th|10\+2|intermediate|higher\s*secondary)\b/i.test(text) && !/\b(10th|matric)\b/i.test(text)) {
+    return false;
+  }
+  return true;
+}
+
+export function isJobProfileEligible(job, profile) {
+  return isJobStateCompatible(job, profile) && isJobAgeCompatible(job, profile) && isJobQualificationCompatible(job, profile);
+}
+
 export function isJobStateCompatible(job, profile) {
   if (!profile) return true;
   const userStates = [
@@ -495,8 +601,11 @@ export function isPersonalizationActive(scoredJobs) {
 /**
  * Intelligent matcher linking jobs_v2 records directly to a recommended exam.
  */
-export function matchJobsV2ForExam(allJobs, exam) {
+export function matchJobsV2ForExam(allJobs, exam, profile = null) {
   if (!allJobs || !allJobs.length || !exam) return [];
+
+  const candidateJobs = profile ? allJobs.filter((j) => isJobProfileEligible(j, profile)) : allJobs;
+  if (!candidateJobs.length) return [];
 
   const recId = exam.exam_id || exam.lc_exam_id || exam.id;
   const examName = (exam.exam_name || exam.name || '').toLowerCase();
@@ -510,7 +619,7 @@ export function matchJobsV2ForExam(allJobs, exam) {
     .split(/[\s,./()-]+/)
     .filter(w => w.length > 2 && !['recruitment', 'exam', 'examination', 'level', 'post', 'posts', 'online', 'form', 'various'].includes(w));
 
-  return allJobs
+  return candidateJobs
     .map(job => {
       const titleLower = (job.title || '').toLowerCase();
       // Reject generic state-aggregator listings (e.g. "Gujarat Govt Jobs", "Haryana Govt Jobs")
@@ -593,14 +702,14 @@ export function matchJobsV2ForRecommendations(allJobs, recommendations, profile)
   if (!allJobs || !allJobs.length) return [];
   if (!recommendations || !recommendations.length) return [];
 
-  // Hard-filter out other states' state-specific jobs BEFORE both exam-matching and supplement
-  const stateFilteredJobs = allJobs.filter((j) => isJobStateCompatible(j, profile));
+  // Hard-filter out other states' state-specific jobs and age/qualification mismatches BEFORE matching
+  const eligibleJobs = allJobs.filter((j) => isJobProfileEligible(j, profile));
 
   const seenIds = new Set();
   const collected = [];
 
   recommendations.forEach(rec => {
-    const examJobs = matchJobsV2ForExam(stateFilteredJobs, rec);
+    const examJobs = matchJobsV2ForExam(eligibleJobs, rec, profile);
     examJobs.forEach(job => {
       const key = job.job_id || job.id || job.url;
       if (!seenIds.has(key)) {
@@ -628,7 +737,7 @@ export function matchJobsV2ForRecommendations(allJobs, recommendations, profile)
     ...(Array.isArray(profile?.preferredStates) ? profile.preferredStates : []),
   ].map((s) => normalizeState(s)).filter(Boolean);
 
-  const supplement = stateFilteredJobs
+  const supplement = eligibleJobs
     .filter(j => {
       if (seenIds.has(j.job_id || j.id || j.url)) return false;
       if (/govt\.?\s+jobs\b/i.test(j.title || '')) return false;

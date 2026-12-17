@@ -1,10 +1,18 @@
 import React from 'react';
-import { X, Users, Calendar, FileText, ExternalLink } from 'lucide-react';
+import { X, Users, Calendar, FileText, ExternalLink, ShieldCheck } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { getCandidateAgeYears } from '../lib/jobMatcher';
 
-export const JobDescriptionModal = ({ job, onClose }) => {
+export const JobDescriptionModal = ({ job, profile, onClose }) => {
   if (!job) return null;
 
   const desc = job.ai_description || job.aiDescription || job.description || '';
+  const candidateAge = profile ? getCandidateAgeYears(profile) : null;
+  const candidateQual = profile?.highestQualification || profile?.education_level || profile?.raw_profile_data?.highestQualification || '';
+  const candidatePhase = profile?.servicePhase || profile?.raw_profile_data?.servicePhase || '';
+  const candidateCategory = profile?.category || profile?.raw_profile_data?.category || '';
+  const hasProfileBar = Boolean(profile && (candidateAge !== null || candidateQual || candidatePhase));
 
   return (
     <div
@@ -103,11 +111,36 @@ export const JobDescriptionModal = ({ job, onClose }) => {
           )}
         </div>
 
+        {/* Candidate Profile Eligibility Context */}
+        {hasProfileBar && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            padding: '0.65rem 1.5rem',
+            background: '#f0fdf4',
+            borderBottom: '1px solid #bbf7d0',
+            fontSize: '12px',
+            color: '#14532d',
+            flexWrap: 'wrap'
+          }}>
+            <ShieldCheck size={15} style={{ color: '#15803d', flexShrink: 0 }} />
+            <span style={{ fontWeight: 700 }}>Your Profile:</span>
+            {candidateAge !== null && <span>Age {Math.floor(candidateAge)} yrs</span>}
+            {candidateQual && <span>· {candidateQual}</span>}
+            {candidateCategory && <span>· {candidateCategory}</span>}
+            {candidatePhase && <span>· {candidatePhase}</span>}
+            <span style={{ color: '#166534', opacity: 0.9 }}>
+              (ESM / category upper-age relaxations apply per official notice)
+            </span>
+          </div>
+        )}
+
         {/* Scrollable Content Body */}
         <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1, fontSize: '13.5px', color: 'var(--c-ink-2, #334155)', lineHeight: 1.7 }}>
           {desc ? (
-            <div style={{ whiteSpace: 'pre-line', fontFamily: 'inherit' }}>
-              {desc}
+            <div className="markdown-body" style={{ fontFamily: 'inherit' }}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{desc}</ReactMarkdown>
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--c-ink-4, #64748b)' }}>

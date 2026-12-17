@@ -154,6 +154,27 @@ const CVBuilder = () => {
       if (userProfile) {
         setProfile(userProfile);
         const raw = userProfile.raw_profile_data || {};
+
+        // Invalidate local CV draft whenever user_profiles has been updated since the draft was saved
+        const profileUpdatedAt = userProfile.updated_at || null;
+        if (savedDraft) {
+          const isStaleVersion = savedDraft.profileUpdatedAt
+            ? (profileUpdatedAt && savedDraft.profileUpdatedAt !== profileUpdatedAt)
+            : (
+              (userProfile.full_name && savedDraft.personalDetails?.fullName && savedDraft.personalDetails.fullName !== userProfile.full_name) ||
+              ((userProfile.service_branch || raw.serviceBranch) && savedDraft.serviceHistory?.branch && savedDraft.serviceHistory.branch !== (userProfile.service_branch || raw.serviceBranch)) ||
+              ((raw.rank || userProfile.rank) && savedDraft.serviceHistory?.rank && savedDraft.serviceHistory.rank !== (raw.rank || userProfile.rank)) ||
+              ((raw.armCorpsTrade || userProfile.trade) && savedDraft.serviceHistory?.regiment && savedDraft.serviceHistory.regiment !== (raw.armCorpsTrade || userProfile.trade))
+            );
+          if (isStaleVersion) {
+            savedDraft = null;
+            try {
+              localStorage.removeItem(`veernxt_cv_draft_${session.user.id}`);
+            } catch { /* ignore */ }
+          }
+        }
+
+        const preferUserProfile = !psProfile?.updated_at || (userProfile.updated_at && new Date(userProfile.updated_at) >= new Date(psProfile.updated_at));
         setPersonalDetails(savedDraft?.personalDetails || {
           fullName: userProfile.full_name || '',
           email: userProfile.email || '',
@@ -165,11 +186,11 @@ const CVBuilder = () => {
         });
 
         setServiceHistory(savedDraft?.serviceHistory || {
-          branch: psProfile?.service || userProfile.service_branch || '',
-          rank: psProfile?.rank || raw.rank || userProfile.rank || '',
-          regiment: psProfile?.branch || userProfile.regiment || raw.armCorpsTrade || '',
-          trade: psProfile?.trade || userProfile.trade || raw.roleAppointment || '',
-          years: psProfile?.service_years || userProfile.years_of_service || '',
+          branch: preferUserProfile ? (userProfile.service_branch || raw.serviceBranch || psProfile?.service || '') : (psProfile?.service || userProfile.service_branch || ''),
+          rank: preferUserProfile ? (raw.rank || userProfile.rank || psProfile?.rank || '') : (psProfile?.rank || raw.rank || userProfile.rank || ''),
+          regiment: preferUserProfile ? (raw.armCorpsTrade || userProfile.regiment || psProfile?.branch || '') : (psProfile?.branch || userProfile.regiment || raw.armCorpsTrade || ''),
+          trade: preferUserProfile ? (raw.roleAppointment || userProfile.trade || psProfile?.trade || '') : (psProfile?.trade || userProfile.trade || raw.roleAppointment || ''),
+          years: preferUserProfile ? (userProfile.years_of_service || raw.totalServiceDuration || psProfile?.service_years || '') : (psProfile?.service_years || userProfile.years_of_service || ''),
           discharge: userProfile.discharge_type || raw.characterOnDischarge || '',
           medals: userProfile.medals || ''
         });
@@ -262,7 +283,15 @@ const CVBuilder = () => {
     try {
       localStorage.setItem(
         `veernxt_cv_draft_${profile.id}`,
-        JSON.stringify({ personalDetails, serviceHistory, skills, experience, education, certifications })
+        JSON.stringify({
+          profileUpdatedAt: profile.updated_at || null,
+          personalDetails,
+          serviceHistory,
+          skills,
+          experience,
+          education,
+          certifications,
+        })
       );
     } catch { /* ignore */ }
   }, [profile?.id, personalDetails, serviceHistory, skills, experience, education, certifications]);

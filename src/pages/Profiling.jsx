@@ -225,6 +225,9 @@ const Profiling = () => {
           if (isSyntheticPhoneEmail(cleanData.email)) {
             cleanData.email = '';
           }
+          if (cleanData.stateOfDomicile === 'J&K' || cleanData.stateOfDomicile === 'Jammu and Kashmir') {
+            cleanData.stateOfDomicile = 'Jammu & Kashmir';
+          }
 
           // Parse dateOfBirth into dobYear, dobMonth, dobDay if not present
           if (cleanData.dateOfBirth && (!cleanData.dobYear || !cleanData.dobMonth || !cleanData.dobDay)) {
@@ -382,6 +385,11 @@ const Profiling = () => {
       if (!recommendResponse.data.ok) throw new Error(recommendResponse.data.error || 'Failed to get recommendations');
 
       clearDraft();
+      if (session?.user?.id) {
+        try {
+          localStorage.removeItem(`veernxt_cv_draft_${session.user.id}`);
+        } catch (_) {}
+      }
       navigate('/profiling/results', { state: recommendResponse.data });
     } catch (error) {
       console.error('Error submitting profile:', error);
@@ -520,7 +528,7 @@ const Profiling = () => {
                   { value: 'Agniveer', label: 'Agniveer' },
                   { value: 'Ex-Servicemen (ESM)', label: 'Ex-Servicemen (ESM)' },
                   { value: 'Paramilitary / CAPF', label: 'Paramilitary / CAPF' },
-                  { value: 'Serving Personnel', label: 'Serving Armed Forces' },
+                  { value: 'Serving Personnel', label: 'Serving (Pre-Release / Transitioning)' },
                 ]} />
             </div>
             <div>
@@ -944,7 +952,7 @@ const QUESTION_HELP = [
   'Optional — helps narrow domicile-based eligibility further.',
   "We'll use this to keep you updated on your matches.",
   'Used for OTP-based account recovery and updates.',
-  'Select whether you are an Agniveer, regular Ex-Serviceman (ESM), Paramilitary veteran, or serving personnel.',
+  'Select whether you are an Agniveer, regular Ex-Serviceman (ESM), Paramilitary veteran, or serving personnel planning transition before retirement.',
   'This narrows down to the arms/corps that exist within your branch.',
   'This is filtered to roles that exist within your arm/corps.',
   'Total time in service — a strong signal on many exams.',

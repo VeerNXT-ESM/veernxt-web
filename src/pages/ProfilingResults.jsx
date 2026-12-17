@@ -531,7 +531,7 @@ const ProfilingResults = () => {
 
         const enrichedRecs = resolvedRecs.map(rec => ({
           ...rec,
-          matchedJobsV2: matchJobsV2ForExam(liveJobs, rec)
+          matchedJobsV2: matchJobsV2ForExam(liveJobs, rec, resolvedProfileData)
         }));
 
         setRecommendations(enrichedRecs);
@@ -1309,6 +1309,7 @@ const ProfilingResults = () => {
       {selectedJobModal && (
         <JobDescriptionModal
           job={selectedJobModal}
+          profile={rawProfile}
           onClose={() => setSelectedJobModal(null)}
         />
       )}

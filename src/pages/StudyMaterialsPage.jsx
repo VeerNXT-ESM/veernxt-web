@@ -200,9 +200,9 @@ const CATALOG_BOOKS = [
 ];
 
 const HERO_PILLS = [
-  { cls: 'smp-pill-green', Icon: BookOpen, title: 'Latest Syllabus Coverage', sub: 'Updated syllabus with topic-wise details' },
-  { cls: 'smp-pill-orange', Icon: FileText, title: 'Exam-Oriented Content', sub: 'Chapter-wise theory & important topics' },
-  { cls: 'smp-pill-teal', Icon: Target, title: 'Concept Clarity', sub: 'Clear, structured explanations' },
+  { cls: 'smp-pill-green', Icon: BookOpen, title: 'Syllabus Coverage', sub: 'Full topic-by-topic chapters' },
+  { cls: 'smp-pill-orange', Icon: FileText, title: 'Exam Pattern Focus', sub: 'Built around actual test papers' },
+  { cls: 'smp-pill-teal', Icon: Target, title: 'Clear Explanations', sub: 'Step-by-step worked examples' },
 ];
 
 // Rendered twice: inside the hero card (desktop/tablet) and as cards under it (phones); CSS shows one of them.
@@ -837,8 +837,8 @@ export default function StudyMaterialsPage() {
 
             <p className="smp-hero-tagline">
               {isGuide
-                ? 'Complete Study Material for Smart & Focused Preparation'
-                : 'Topic-Wise Concise Notes for Smart & Quick Revision'}
+                ? 'Structured guidebooks and chapter notes written for your target exam'
+                : 'Concise topic-wise notes covering key concepts and quick revision points'}
             </p>
 
             {/* ── Interactive Target Exam Selector & Type Switcher ── */}
@@ -860,21 +860,20 @@ export default function StudyMaterialsPage() {
             {/* Floating script text with orange curve */}
             <div className="smp-hero-script-tag">
               <div className="smp-hero-script-text">
-                Study<br />
-                Practice<br />
-                Progress<br />
-                with Veer Nxt
+                Plan<br />
+                Prepare<br />
+                Succeed<br />
+                with VeerNXT
               </div>
               <div className="smp-hero-script-arc" />
             </div>
 
             {/* Sticky note card on upper right */}
             <div className="smp-hero-sticky-note">
-              <span className="smp-hero-sticky-crown">👑</span>
-              Same<br />
-              Syllabus<br />
-              Smarter<br />
-              Preparation
+              Clear<br />
+              Notes<br />
+              Steady<br />
+              Practice
             </div>
           </div>
         </section>
@@ -897,34 +896,34 @@ export default function StudyMaterialsPage() {
               <div className="smp-trust-icon" style={{ color: 'var(--c-blue, #0284c7)' }}>
                 <Users size={17} />
               </div>
-              <span><b className="smp-trust-main">50,000+ <span className="smp-trust-opt">Happy </span>Learners</b><small className="smp-trust-sub">Trusted by aspirants</small></span>
+              <span><b className="smp-trust-main">50,000+ <span className="smp-trust-opt">Enrolled </span>Aspirants</b><small className="smp-trust-sub">Across Central &amp; State exams</small></span>
             </div>
 
             <div className="smp-trust-item">
               <div className="smp-trust-icon" style={{ color: '#eab308' }}>
                 <Star size={17} fill="#eab308" />
               </div>
-              <span><b className="smp-trust-main">4.8/5 <span className="smp-trust-opt">Student </span>Rating</b><small className="smp-trust-sub">Student satisfaction</small></span>
+              <span><b className="smp-trust-main">4.8/5 <span className="smp-trust-opt">Reader </span>Rating</b><small className="smp-trust-sub">Rated by candidates</small></span>
             </div>
 
             <div className="smp-trust-item">
               <div className="smp-trust-icon" style={{ color: 'var(--c-green, #059669)' }}>
                 <Shield size={17} />
               </div>
-              <span><b className="smp-trust-main">Exam-Oriented<span className="smp-trust-opt"> & Updated</span></b><small className="smp-trust-sub">Always updated</small></span>
+              <span><b className="smp-trust-main">Updated Syllabus<span className="smp-trust-opt"> &amp; Notes</span></b><small className="smp-trust-sub">Matched to recent papers</small></span>
             </div>
 
             <div className="smp-trust-item smp-trust-item-extra">
               <div className="smp-trust-icon" style={{ color: 'var(--c-green, #16a34a)' }}>
                 <Calendar size={17} />
               </div>
-              <span>Based on Latest Exam Pattern</span>
+              <span>Follows Current Exam Pattern</span>
             </div>
           </div>
 
           <div className="smp-trust-badge">
             <Award size={15} />
-            <span>Trusted by {currentExamShortName} Aspirants</span>
+            <span>Built for {currentExamShortName} Preparation</span>
           </div>
         </div>
 
@@ -941,7 +940,7 @@ export default function StudyMaterialsPage() {
                     <span className="smp-title-short">{currentExamShortName} {pageTypeTitle}</span>
                   </h2>
                   <p className="smp-section-sub">
-                    Well-structured, exam-focused and easy-to-understand study material.
+                    Chapter-wise theory, solved examples, and practice questions for your exam.
                   </p>
                 </div>
               </div>

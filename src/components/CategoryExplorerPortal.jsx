@@ -325,9 +325,49 @@ function matchJobsForExam(allJobs, selectedExam) {
   return [];
 }
 
+const KNOWN_STATE_PREFIX_RE = /\b(andhra\s*pradesh|arunachal\s*pradesh|assam|bihar|chhattisgarh|delhi|goa|gujarat|haryana|himachal\s*pradesh|jammu|kashmir|j&k|jharkhand|karnataka|kerala|ladakh|lakshadweep|madhya\s*pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|puducherry|punjab|rajasthan|sikkim|tamil\s*nadu|telangana|tripura|uttar\s*pradesh|uttarakhand|west\s*bengal|chandigarh|andaman|upsc|ssc|rrb|ibps|sbi|rbi|upsi|up\s*police|mp\s*police|wb\s*police|ap\s*police|ts\s*police|cg\s*police|jk\s*police|hp\s*police|tnusrb|bpsc|bpssc|uppsc|upsssc|wbpsc|rpsc|mpsc|kpsc|ksp|tnpsc|appsc|tspsc|tslprb|gpsc|gsssb|hpsc|hssc|hppsc|ukpsc|uksssc|jpsc|jssc|cgpsc|opsc|ossc|apsc|spsc|tpsc|npsc|jkpsc|jkssb|dsssb)\b/i;
+
+function formatExamDisplayTitle(exam) {
+  let rawName = (exam?.name || exam?.title || '').trim();
+  if (!rawName) return '';
+  // Normalize bare lowercase names from DB (e.g. "constables" -> "Constables")
+  if (rawName === rawName.toLowerCase()) {
+    rawName = rawName.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+  }
+  if (KNOWN_STATE_PREFIX_RE.test(rawName)) {
+    return rawName;
+  }
+
+  const conducting = (
+    typeof exam?.conducting_body === 'string'
+      ? exam.conducting_body
+      : exam?.conducting_body?.name || exam?.conductingBody || ''
+  ).trim();
+  const regionName = (
+    typeof exam?.region === 'string'
+      ? exam.region
+      : exam?.region?.name || ''
+  ).trim();
+  const catLower = (exam?.category || '').toLowerCase();
+
+  // If conducting body identifies the state/police force (e.g. "Jammu & Kashmir Police", "West Bengal Police")
+  const genericBodyRe = /^(ssc|upsc|rrb|ibps|sbi|rbi|staff selection commission|state level police recruitment board|commission)$/i;
+  if (conducting && !genericBodyRe.test(conducting) && /police|pradesh|bengal|bihar|assam|kashmir|karnataka|kerala|tamil|telangana|andhra|gujarat|rajasthan|punjab|haryana|odisha|jharkhand|chhattisgarh|uttarakhand|himachal|goa|manipur|meghalaya|mizoram|nagaland|sikkim|tripura|delhi|chandigarh|ladakh|puducherry/i.test(conducting)) {
+    return `${conducting} ${rawName}`;
+  }
+
+  if (regionName && !/^(central|all[\s-]*india)$/i.test(regionName)) {
+    const needsPoliceWord = catLower.includes('police') && !/\bpolice\b/i.test(rawName);
+    return needsPoliceWord ? `${regionName} Police ${rawName}` : `${regionName} ${rawName}`;
+  }
+
+  return rawName;
+}
+
 // Helper: Generates pixel-perfect card metadata matching reference design
 function getExamRichCardData(exam, categoryName, division) {
-  const rawName = exam.name || exam.title || '';
+  const formattedName = formatExamDisplayTitle(exam);
+  const rawName = formattedName || exam.name || exam.title || '';
   const nameLower = rawName.toLowerCase();
   const conducting = exam.conducting_body?.name || exam.conductingBody || '';
   const regionLevel = exam.region?.name || exam.region?.level || exam.level || (division === 'central' ? 'Central' : 'State');
@@ -1239,7 +1279,10 @@ export default function CategoryExplorerPortal({
       return /\b(officer|manager|inspector|sub[\s-]*inspector|executive|analyst|auditor|accountant|judicial|judge|assistant\s*section|grade\s*[ab]|scale\s*[i123]|aao|ado|pgt|tgt|tet|ctet)\b/i.test(text);
     }
     if (qual === '10+2') {
-      return is12thOnly || (!isBanking && /\b(stenographer|ldc|clerk|data\s*entry|deo)\b/i.test(text));
+      if (is12thOnly) return true;
+      if (isBanking) return false;
+      const isStrictHigherPolice = /\b(sub[\s-]*inspector|\bsi\b|\bpsi\b|\bdsp\b|deputy\s*superintendent|assistant\s*commandant|officer)\b/i.test(text);
+      return !isStrictHigherPolice && /\b(constables?|head\s*constable|\basi\b|driver|warder|fireman|forest\s*guard|home\s*guard|sepoy|rifleman|stenographer|ldc|clerk|data\s*entry|deo|junior\s*assistant|postal\s*assistant|sorting\s*assistant|ticket\s*collector)\b/i.test(text);
     }
     if (qual === 'matric') {
       return isMatricOnly || /\b(secondary|constable|gd|hawaldar|havaldar)\b/i.test(text);
@@ -1424,7 +1467,7 @@ export default function CategoryExplorerPortal({
     topExamsPool.length > 0
       ? topExamsPool.slice(0, 5).map((e) => ({
           ...e,
-          title: e.name,
+          title: formatExamDisplayTitle(e) || e.name,
           subtitle: e.conducting_body?.name || e.category || 'Commission',
           examId: e.id,
         }))
@@ -1436,7 +1479,7 @@ export default function CategoryExplorerPortal({
     topExamsPool.slice(5, 11).length > 0
       ? topExamsPool.slice(5, 11).map((e) => ({
           ...e,
-          title: e.name,
+          title: formatExamDisplayTitle(e) || e.name,
           badge: e.category || 'Competitive Exam',
           examId: e.id,
         }))
@@ -1444,7 +1487,7 @@ export default function CategoryExplorerPortal({
         ? profile.related_exams
         : topExamsPool.slice(0, 6).map((e) => ({
             ...e,
-            title: e.name,
+            title: formatExamDisplayTitle(e) || e.name,
             badge: e.category || 'Competitive Exam',
             examId: e.id,
           }));
@@ -1701,6 +1744,9 @@ export default function CategoryExplorerPortal({
       ? selectedExam.region
       : selectedExam.region?.level || selectedExam.region?.name || selectedExam.level || selectedExam.state || 'All India';
 
+    const selectedDisplayTitle = formatExamDisplayTitle(selectedExam) || selectedExam.name || selectedExam.title || 'Examination';
+    const hideExamJobsSection = isProfessionalCategory || /\b(civil\s*services?(?:\s*exam(?:ination)?)?|upsc\s*cse)\b/i.test(`${selectedExam?.name || ''} ${selectedExam?.title || ''}`);
+
     return (
       <div className="cep-container">
         {/* Breadcrumb Navigation */}
@@ -1713,7 +1759,7 @@ export default function CategoryExplorerPortal({
             {profile?.category_name || selectedExam?.category || 'Category'}
           </span>
           <ChevronRight size={13} className="cep-bc-sep" />
-          <span className="cep-bc-current">{selectedExam.name || selectedExam.title || 'Examination'}</span>
+          <span className="cep-bc-current">{selectedDisplayTitle}</span>
         </nav>
 
         <section className="cep-exam-hub-card">
@@ -1731,7 +1777,7 @@ export default function CategoryExplorerPortal({
               <span className="cep-crumb-pipe">|</span>
               <span className="cep-crumb-trail">{profile?.category_name || selectedExam?.category || ''}</span>
               <ChevronRight size={13} className="cep-bc-sep" />
-              <span className="cep-crumb-active">{selectedExam.name || selectedExam.title || 'Examination'}</span>
+              <span className="cep-crumb-active">{selectedDisplayTitle}</span>
             </div>
           </div>
 
@@ -1740,7 +1786,7 @@ export default function CategoryExplorerPortal({
             <div className="cep-exam-showcase-left-wrap">
               <div className="cep-exam-showcase-main">
                 <div className="cep-exam-showcase-title-row">
-                  <h2 className="cep-exam-showcase-title">{selectedExam.name || selectedExam.title || 'Official Examination'}</h2>
+                  <h2 className="cep-exam-showcase-title">{selectedDisplayTitle}</h2>
                   <button
                     type="button"
                     className="cep-exam-primary-pill"
@@ -1922,8 +1968,8 @@ export default function CategoryExplorerPortal({
           </div>
 
           {/* ── Jobs Based on This Exam Section ── */}
-          {/* Professional qualifications are not recruitment drives — hide job listings there. */}
-          {!isProfessionalCategory && (
+          {/* Professional qualifications and UPSC Civil Services are hidden from job listings here. */}
+          {!hideExamJobsSection && (
           <div className="cep-exam-jobs-container">
             <div className="cep-jobs-head">
               <div className="cep-jobs-head-left">
@@ -2149,75 +2195,6 @@ export default function CategoryExplorerPortal({
               <div className="cep-hero-accent-line" />
 
               <p className="cep-hero-tagline">{displayTagline}</p>
-
-              <div className="cep-hero-pills-row" role="list" aria-label="Category Key Offerings">
-                <div
-                  className="cep-hero-pill"
-                  role="listitem"
-                  onClick={() => {
-                    navigate(`/study-materials?category=${encodeURIComponent(profile?.category_name || 'SSC')}&type=guide`);
-                  }}
-                  title="Explore Study Material & Books"
-                >
-                  <div className="cep-hero-pill-icon">
-                    <BookOpen size={15} />
-                  </div>
-                  <div className="cep-hero-pill-texts">
-                    <span className="cep-hero-pill-title">Study Material</span>
-                    <span className="cep-hero-pill-sub">Notes & PDFs</span>
-                  </div>
-                </div>
-
-                <div
-                  className="cep-hero-pill"
-                  role="listitem"
-                  onClick={() => onExploreContent?.('pyqs', profile)}
-                  title="Practice Solved Previous Year Questions"
-                >
-                  <div className="cep-hero-pill-icon">
-                    <FileText size={15} />
-                  </div>
-                  <div className="cep-hero-pill-texts">
-                    <span className="cep-hero-pill-title">Previous Year Papers</span>
-                    <span className="cep-hero-pill-sub">Solved PYQs</span>
-                  </div>
-                </div>
-
-                <div
-                  className="cep-hero-pill"
-                  role="listitem"
-                  onClick={() => onExploreContent?.('mocks', profile)}
-                  title="Take Simulated Mock Tests"
-                >
-                  <div className="cep-hero-pill-icon">
-                    <CheckCircle2 size={15} />
-                  </div>
-                  <div className="cep-hero-pill-texts">
-                    <span className="cep-hero-pill-title">Mock Tests</span>
-                    <span className="cep-hero-pill-sub">Practice & Analysis</span>
-                  </div>
-                </div>
-
-                <div
-                  className="cep-hero-pill"
-                  role="listitem"
-                  onClick={() => {
-                    const whyChooseElem = document.querySelector('.cep-why-choose-section');
-                    if (whyChooseElem) {
-                      whyChooseElem.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
-                  }}
-                  title="Preparation Guidance & Strategy"
-                >
-                  <div className="cep-hero-pill-icon">
-                    <Lightbulb size={15} />
-                  </div>
-                  <div className="cep-hero-pill-texts">
-                    <span className="cep-hero-pill-title">Expert Guidance</span>
-                    <span className="cep-hero-pill-sub">Strategy & Updates</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Hero Banner Visual with smooth gradient blend */}
