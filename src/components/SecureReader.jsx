@@ -810,11 +810,31 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
             <>
               <div className="bk-toc-scrim" onClick={() => setTocOpen(false)} aria-hidden="true" style={{ zIndex: 90 }} />
               <aside
-                className="bk-sidebar open"
-                style={{ position: 'fixed', top: 0, left: 0, bottom: 0, zIndex: 95, maxWidth: '320px', width: '85vw', overflowY: 'auto', background: 'var(--reader-surface, #fff)', boxShadow: '4px 0 24px rgba(0,0,0,0.2)' }}
+                className={`bk-sidebar open ${readerMode === 'book' ? 'bk-sidebar-book-blend' : ''}`}
+                style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  bottom: 0,
+                  zIndex: 95,
+                  maxWidth: '320px',
+                  width: '85vw',
+                  overflowY: 'auto',
+                  background: readerMode === 'book' ? '#f5efe2' : 'var(--reader-bg, #f8fafc)',
+                  borderRight: readerMode === 'book' ? '1px solid #d9cbb3' : '1px solid var(--reader-border, #e2e8f0)',
+                  color: readerMode === 'book' ? '#2c2015' : 'var(--reader-ink, #0f172a)',
+                  boxShadow: '4px 0 24px rgba(0,0,0,0.22)',
+                }}
               >
-                <div className="bk-sidebar-header">
-                  <BookOpen size={20} style={{ color: '#0f766e', flexShrink: 0 }} />
+                <div
+                  className="bk-sidebar-header"
+                  style={readerMode === 'book' ? {
+                    background: '#ede4d2',
+                    borderBottom: '1px solid #d9cbb3',
+                    color: '#2c2015',
+                  } : undefined}
+                >
+                  <BookOpen size={20} style={{ color: readerMode === 'book' ? '#6b4f2e' : '#0f766e', flexShrink: 0 }} />
                   <h3>Index — {cleanContentTitle(resource.title, resource.exam_name)}</h3>
                 </div>
                 <nav className="bk-toc">
@@ -1095,6 +1115,10 @@ const SecureReader = ({ resourceId, onBack, isEmbedded = false, isIntroFullPage 
           max-height: calc(100vh - 56px) !important;
         }
         .reader-paged-wrap { width: 100%; }
+        .bk-sidebar-book-blend .bk-toc-item { color: #3b2d1f; }
+        .bk-sidebar-book-blend .bk-toc-item:hover { background: #ebe1ce; }
+        .bk-sidebar-book-blend .bk-toc-item.active { background: #e3d6be; color: #24190e; font-weight: 700; }
+        .bk-sidebar-book-blend .bk-toc-number { color: #7a5c38; }
 
         /* Standard Reader Nav */
         .reader-nav {

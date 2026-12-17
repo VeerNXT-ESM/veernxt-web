@@ -202,7 +202,7 @@ const CATALOG_BOOKS = [
 const HERO_PILLS = [
   { cls: 'smp-pill-green', Icon: BookOpen, title: 'Latest Syllabus Coverage', sub: 'Updated syllabus with topic-wise details' },
   { cls: 'smp-pill-orange', Icon: FileText, title: 'Exam-Oriented Content', sub: 'Chapter-wise theory & important topics' },
-  { cls: 'smp-pill-teal', Icon: Target, title: 'Concept Clarity with Examples', sub: 'Easy explanations with solved examples' },
+  { cls: 'smp-pill-teal', Icon: Target, title: 'Concept Clarity', sub: 'Clear, structured explanations' },
 ];
 
 // Rendered twice: inside the hero card (desktop/tablet) and as cards under it (phones); CSS shows one of them.
@@ -971,16 +971,6 @@ export default function StudyMaterialsPage() {
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className="smp-compare-books-btn"
-                  onClick={() => setIsCompareOpen(true)}
-                  title="Compare features of all books"
-                >
-                  <Scale size={16} />
-                  <span>Compare Books</span>
-                </button>
-
                 {viewMode === 'carousel' && (
                   <div className="smp-scroll-nav-group">
                     <span className="smp-book-counter-pill" title="Current book position">
@@ -1174,7 +1164,7 @@ export default function StudyMaterialsPage() {
                 <div className="smp-testimonial-avatar">PS</div>
                 <div className="smp-testimonial-meta">
                   <span className="smp-testimonial-name">Priya S.</span>
-                  <span className="smp-testimonial-tag">Selected in {pageCategoryName} CGL 2024</span>
+                  <span className="smp-testimonial-tag">Cleared {currentExamShortName}</span>
                 </div>
               </div>
             </div>
@@ -1207,20 +1197,18 @@ export default function StudyMaterialsPage() {
           </div>
 
           <div className="smp-resources-row">
-            {/* 1. Alternate: Précis Notes OR Guidebooks */}
+            {/* 1. Guidebooks */}
             <Link
-              to={`/study-materials?category=${encodeURIComponent(categoryParam)}&type=${isGuide ? 'precis' : 'guide'}`}
-              className="smp-resource-card res-card-pink"
+              to={`/study-materials?category=${encodeURIComponent(categoryParam)}&type=guide${examParam ? `&exam=${encodeURIComponent(examParam)}` : ''}${examNameParam ? `&examName=${encodeURIComponent(examNameParam)}` : ''}`}
+              className="smp-resource-card res-card-green"
             >
               <div className="smp-res-card-top">
                 <div className="smp-res-icon-wrap">
-                  <Layers size={19} />
+                  <BookOpen size={19} />
                 </div>
                 <div>
-                  <h4 className="smp-res-title">{isGuide ? 'Précis Notes' : 'Guidebooks'}</h4>
-                  <p className="smp-res-desc">
-                    {isGuide ? 'Topic-wise concise notes for quick revision' : 'Complete in-depth study books'}
-                  </p>
+                  <h4 className="smp-res-title">Guidebooks</h4>
+                  <p className="smp-res-desc">Complete in-depth study books as per latest syllabus</p>
                 </div>
               </div>
               <div className="smp-res-arrow-wrap">
@@ -1259,63 +1247,6 @@ export default function StudyMaterialsPage() {
                 <ArrowRight size={13} />
               </div>
             </Link>
-
-            {/* 4. Syllabus & Exam Pattern */}
-            <Link
-              to={`/learning-center?category=${encodeURIComponent(categoryParam)}`}
-              className="smp-resource-card res-card-green"
-            >
-              <div className="smp-res-card-top">
-                <div className="smp-res-icon-wrap">
-                  <BookOpen size={19} />
-                </div>
-                <div>
-                  <h4 className="smp-res-title">Syllabus & Exam Pattern</h4>
-                  <p className="smp-res-desc">Detailed syllabus and latest exam pattern</p>
-                </div>
-              </div>
-              <div className="smp-res-arrow-wrap">
-                <ArrowRight size={13} />
-              </div>
-            </Link>
-
-            {/* 5. Important Topics */}
-            <div
-              className="smp-resource-card res-card-amber"
-              onClick={() => navigate(`/learning-center?category=${encodeURIComponent(categoryParam)}`)}
-            >
-              <div className="smp-res-card-top">
-                <div className="smp-res-icon-wrap">
-                  <Lightbulb size={19} />
-                </div>
-                <div>
-                  <h4 className="smp-res-title">Important Topics</h4>
-                  <p className="smp-res-desc">High-weightage topics with expert insights</p>
-                </div>
-              </div>
-              <div className="smp-res-arrow-wrap">
-                <ArrowRight size={13} />
-              </div>
-            </div>
-
-            {/* 6. Preparation Strategy */}
-            <div
-              className="smp-resource-card res-card-coral"
-              onClick={() => navigate(`/learning-center?category=${encodeURIComponent(categoryParam)}`)}
-            >
-              <div className="smp-res-card-top">
-                <div className="smp-res-icon-wrap">
-                  <BarChart2 size={19} />
-                </div>
-                <div>
-                  <h4 className="smp-res-title">Preparation Strategy</h4>
-                  <p className="smp-res-desc">Study plan, tips and expert guidance</p>
-                </div>
-              </div>
-              <div className="smp-res-arrow-wrap">
-                <ArrowRight size={13} />
-              </div>
-            </div>
           </div>
         </div>
 

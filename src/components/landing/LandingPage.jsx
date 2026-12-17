@@ -7,6 +7,7 @@ import {
   MapPin,
   Phone,
   Mail,
+  Clock,
   Apple,
   PlaySquare,
   Languages,
@@ -672,6 +673,10 @@ const LandingFooter = () => {
             <p className="text-gray-300 text-sm leading-relaxed max-w-xs">
               {t('landing.footer.desc')}
             </p>
+            <div className="flex flex-col gap-1 text-xs text-gray-400 max-w-xs">
+              <span><span className="text-[#C9A84C] font-semibold">Social impact partner:</span> Antogattva Foundation</span>
+              <span><span className="text-[#C9A84C] font-semibold">Strategic knowledge partner:</span> Bhism</span>
+            </div>
           </div>
 
           <div>
@@ -694,6 +699,10 @@ const LandingFooter = () => {
               <li className="flex items-start gap-3">
                 <MapPin className="w-4 h-4 text-[#8BB85C] mt-0.5 shrink-0" />
                 <span>225, 3rd C Cross Rd, Block 2, 3rd Stage, Basaveshwar Nagar, Bengaluru, Karnataka 560079</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <Clock className="w-4 h-4 text-[#8BB85C] mt-0.5 shrink-0" />
+                <span>Availability: 24/7</span>
               </li>
             </ul>
           </div>

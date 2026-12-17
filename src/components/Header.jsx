@@ -5,6 +5,7 @@ import {
   Home, Users, MessageSquare, Target, Search, Trophy, Scale, UserCheck
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { unregisterDeviceSession } from '../lib/deviceSessionGuard';
 import { useAccountSummary } from '../lib/useAccountSummary';
 import AccountMenu from './ui/AccountMenu';
 import ThemeToggle from './ui/ThemeToggle';
@@ -25,6 +26,7 @@ const Header = () => {
   const handleLogout = async () => {
     localStorage.removeItem('employer_session');
     localStorage.removeItem('veernxt_profiling_draft_v1');
+    await unregisterDeviceSession(supabase);
     await supabase.auth.signOut();
     navigate('/');
   };

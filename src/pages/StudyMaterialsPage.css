@@ -263,15 +263,23 @@
 .smp-hero-pills {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.smp-hero-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .smp-hero-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
+  padding: 7px 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--c-bg-0, #ffffff);
   border: 1px solid var(--c-line-2, #e2e8f0);
   border-radius: 12px;

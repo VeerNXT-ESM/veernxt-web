@@ -4113,11 +4113,11 @@ const LearningCenter = () => {
                     </div>
                     <div className="lc-promo-stat-item">
                       <CheckCircle2 size={16} className="lc-promo-stat-icon" />
-                      <span>50+ Government Exams</span>
+                      <span>1,200+ Government Exams</span>
                     </div>
                     <div className="lc-promo-stat-item">
                       <CheckCircle2 size={16} className="lc-promo-stat-icon" />
-                      <span>100% Free for Ex-Servicemen</span>
+                      <span>Exclusive benefits for Ex-Servicemen</span>
                     </div>
                   </div>
 

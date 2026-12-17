@@ -24,6 +24,9 @@ const Footer = () => {
           color: 'var(--text-secondary)',
           fontWeight: '500'
         }}>
+          <div style={{ marginBottom: '0.25rem' }}>
+            Social impact partner: Antogattva Foundation &nbsp;•&nbsp; Strategic knowledge partner: Bhism
+          </div>
           © 2026 VeerNXT. Veteran Works Private Limited. All Rights Reserved. Built with Discipline.
         </div>
         

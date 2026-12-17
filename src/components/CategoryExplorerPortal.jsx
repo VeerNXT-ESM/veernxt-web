@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   ScrollText,
@@ -353,8 +353,8 @@ function getExamRichCardData(exam, categoryName, division) {
   else if (nameLower.startsWith('sbi po')) displayTitle = 'SBI PO';
   else if (nameLower.startsWith('sbi clerk')) displayTitle = 'SBI Clerk';
   else {
-    const stripped = rawName.replace(/\s*\([^)]*\)$/, '').trim();
-    displayTitle = stripped.length >= 4 ? stripped : rawName;
+    // Show the complete exam name so the conducting body / role stays identifiable.
+    displayTitle = rawName;
   }
 
   // 2. Comprehensive Description matching reference design
@@ -456,7 +456,8 @@ function getExamRichCardData(exam, categoryName, division) {
     qualTheme = 'qual-green';
     qualIcon = 'grad';
   } else {
-    qualText = 'Eligible Candidates';
+    // No generic "Eligible Candidates" label — show a pill only when we know the level.
+    qualText = '';
     qualTheme = 'qual-green';
     qualIcon = 'grad';
   }
@@ -489,7 +490,7 @@ function getExamRichCardData(exam, categoryName, division) {
   else postText = conducting || 'Recruitment Posts';
 
   // 7. Frequency Info
-  let freqText = 'Once a Year';
+  let freqText = '';
   if (nameLower.includes('nda') || nameLower.includes('cds') || nameLower.includes('afcat')) {
     freqText = 'Twice a Year';
   }
@@ -643,6 +644,11 @@ export default function CategoryExplorerPortal({
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Professional qualifications (Accounting & Commerce, CS, CA, CFA, etc.) are not
+  // recruitment exams — they must not show recruitment-only metadata or filters.
+  const currentCategoryName = profile?.category_name || categoryName || '';
+  const isProfessionalCategory = /account|commerce|chartered|company secretary|professional qualification/i.test(currentCategoryName);
+
   // Phones: About / Top Exams / Related Exams / Why Choose become accordions (state is
   // ignored on larger screens, where every section is always open).
   const [isPhone, setIsPhone] = useState(
@@ -657,7 +663,7 @@ export default function CategoryExplorerPortal({
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
   const [viewTransitioning, setViewTransitioning] = useState(false);
-  const [showAllExams, setShowAllExams] = useState(urlViewParam === 'all');
+  const [showAllExams, setShowAllExams] = useState(urlViewParam !== 'overview');
   const [currentPage, setCurrentPage] = useState(1);
   const EXAMS_PER_PAGE = 12;
   const [localDbExams, setLocalDbExams] = useState([]);
@@ -670,6 +676,13 @@ export default function CategoryExplorerPortal({
   const [examSearch, setExamSearchState] = useState(cachedForDiv.examSearch);
   const [materialSearch, setMaterialSearch] = useState('');
   const [jobSearch, setJobSearch] = useState('');
+
+  // Professional categories have no "Technical" filter — drop a stale cached choice.
+  useEffect(() => {
+    if (!isProfessionalCategory) return;
+    if (qualFilter === 'technical') setQualFilterState('all');
+    if (overviewQualFilter === 'technical') setOverviewQualFilterState('all');
+  }, [isProfessionalCategory, qualFilter, overviewQualFilter]);
 
   const setQualFilter = useCallback((val) => {
     setQualFilterState(val);
@@ -804,13 +817,10 @@ export default function CategoryExplorerPortal({
     if (rail) rail.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Sync showAllExams when URL view param changes
+  // Sync showAllExams when URL view param changes (default directly to exam cards grid)
   useEffect(() => {
-    const isAll = urlViewParam === 'all';
+    const isAll = urlViewParam !== 'overview';
     setShowAllExams(isAll);
-    if (isAll && !urlExamParam) {
-      onSetSidebarCollapsed?.(true);
-    }
   }, [urlViewParam, urlExamParam, onSetSidebarCollapsed]);
 
   // Reset states when switching category or division
@@ -820,9 +830,10 @@ export default function CategoryExplorerPortal({
     if (!urlExamParam) setSelectedExam(null);
     if (!urlResourceParam && urlManualParam !== '1') setActiveReadingResource(null);
     setActiveResourceTab('intro');
-    if (!urlViewParam) {
+    if (urlViewParam === 'overview') {
       setShowAllExams(false);
-      onSetSidebarCollapsed?.(laptopRailDefault());
+    } else {
+      setShowAllExams(true);
     }
     const rail = document.querySelector('.lc-content-rail');
     if (rail) rail.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1018,11 +1029,22 @@ export default function CategoryExplorerPortal({
     }
     setPrimarySaving(true);
     try {
-      const { error } = await supabase.rpc('set_primary_exam_target', { p_exam_id: examTargetId });
-      if (error) throw error;
-      setIsPrimaryTarget(true);
+      if (isPrimaryTarget) {
+        // Allow undoing the choice instead of locking the user into one primary target.
+        const { error } = await supabase
+          .from('user_exam_targets')
+          .update({ is_primary: false })
+          .eq('user_id', session.user.id)
+          .eq('exam_id', examTargetId);
+        if (error) throw error;
+        setIsPrimaryTarget(false);
+      } else {
+        const { error } = await supabase.rpc('set_primary_exam_target', { p_exam_id: examTargetId });
+        if (error) throw error;
+        setIsPrimaryTarget(true);
+      }
     } catch (err) {
-      console.error('Error setting primary exam target:', err);
+      console.error('Error updating primary exam target:', err);
     } finally {
       setPrimarySaving(false);
     }
@@ -1403,30 +1425,35 @@ export default function CategoryExplorerPortal({
             examId: e.id,
           }));
 
+  const categoryQuery = encodeURIComponent(currentCategoryName);
   const whyChooseList = [
     {
       title: 'Expert-Curated Study Material',
       desc: 'Updated as per latest syllabus',
       icon: Compass,
       color: 'green',
+      to: `/study-materials?category=${categoryQuery}`,
     },
     {
       title: 'Précis for Quick Revision',
       desc: 'Short and precise notes',
       icon: FileText,
       color: 'blue',
+      to: `/study-materials?category=${categoryQuery}&type=precis`,
     },
     {
       title: 'Practice & Evaluation',
       desc: 'Topic-wise and full-length mock tests',
       icon: Target,
       color: 'indigo',
+      to: '/quiz-center',
     },
     {
       title: 'Mentorship & Support',
       desc: 'Learn from experts and get guidance at every step',
       icon: Users,
       color: 'purple',
+      to: '/support',
     },
   ];
 
@@ -1475,8 +1502,21 @@ export default function CategoryExplorerPortal({
     }, 320);
   };
 
-  // Open Introduction handler: transitions to Level 3
+  // Open Introduction handler: opens directly in full-page Book Reader
   const handleIntroCardClick = () => {
+    if (intro?.source === 'auto' && intro.resource?.resource_id) {
+      const stateName = typeof selectedExam?.region === 'string'
+        ? selectedExam.region
+        : selectedExam?.region?.name || '';
+      navigate(`/reader/${intro.resource.resource_id}`, {
+        state: {
+          from: `${location.pathname}${location.search}`,
+          stateName,
+          examId: selectedExam?.id,
+        },
+      });
+      return;
+    }
     if (intro?.source === 'auto' && intro.resource) {
       handleOpenResource(intro.resource);
     } else if (intro?.source === 'manual') {
@@ -1525,14 +1565,20 @@ export default function CategoryExplorerPortal({
     }
   };
 
+  const majorExamsRaw = String(profile.major_exams || '').trim();
+  const majorTokens = majorExamsRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const majorExamsLooksBroken =
+    !majorExamsRaw ||
+    majorExamsRaw === profile.category_name ||
+    majorExamsRaw.includes('SSC, SSC') ||
+    (majorTokens.length >= 3 && new Set(majorTokens).size < majorTokens.length);
+
   const displayMajorExams =
-    profile.category_name === 'SSC' && (!profile.major_exams || profile.major_exams.includes('SSC, SSC'))
+    profile.category_name === 'SSC' && majorExamsLooksBroken
       ? 'CGL, CHSL, MTS, CPO, GD, JE, etc.'
-      : profile.major_exams && profile.major_exams !== profile.category_name
-        ? profile.major_exams
-        : allCategoryExams.length > 0
-          ? allCategoryExams.slice(0, 4).map((e) => e.name).join(', ')
-          : profile.category_name;
+      : (isProfessionalCategory || majorExamsLooksBroken) && allCategoryExams.length > 0
+        ? allCategoryExams.slice(0, 4).map((e) => e.name).join(', ')
+        : majorExamsRaw || profile.category_name;
 
   const displayTagline = profile.tagline
     ? profile.tagline.replace(/\s+in\s+([A-Za-z\s&]+)$/i, '').trim() || profile.tagline
@@ -1675,15 +1721,15 @@ export default function CategoryExplorerPortal({
                     type="button"
                     className="cep-exam-primary-pill"
                     onClick={handleMakePrimary}
-                    disabled={primarySaving || isPrimaryTarget}
+                    disabled={primarySaving}
                     style={{
-                      cursor: isPrimaryTarget ? 'default' : 'pointer',
+                      cursor: primarySaving ? 'wait' : 'pointer',
                       border: 'none',
                     }}
-                    title={isPrimaryTarget ? 'This is your primary target exam' : 'Set as your primary target exam'}
+                    title={isPrimaryTarget ? 'Remove this exam as your primary target' : 'Set as your primary target exam'}
                   >
                     <Target size={13} />
-                    <span>{isPrimaryTarget ? 'Primary Target' : (primarySaving ? 'Saving...' : 'Set as Primary Target')}</span>
+                    <span>{primarySaving ? 'Saving...' : (isPrimaryTarget ? 'Remove Primary Target' : 'Set as Primary Target')}</span>
                   </button>
                 </div>
 
@@ -1733,20 +1779,10 @@ export default function CategoryExplorerPortal({
           {/* ── The 5 Action Cards Row (Visual Showcase with Real Working Links) ── */}
           <div className="cep-modules-head"><span>Study Resource Modules</span><span>5 Sections</span></div>
           <div className="cep-actions-grid" aria-label="Exam Preparation Modules">
-            {/* 1. Introduction -> Opens Introduction in Book Reader (or expands overview while loading) */}
+            {/* 1. Introduction -> Opens Introduction directly in full-page reader */}
             <div
-              className={`cep-action-card cep-card-peach cep-action-card-clickable ${isIntroExpanded ? 'cep-action-card-active' : ''}`}
-              onClick={() => {
-                if (intro?.source === 'auto' && intro?.resource) {
-                  handleIntroCardClick();
-                } else if (intro?.source === 'manual' && intro?.body) {
-                  handleIntroCardClick();
-                } else {
-                  setIsIntroExpanded(true);
-                  const elem = document.querySelector('.cep-intro-collapsible-section');
-                  if (elem) elem.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-              }}
+              className="cep-action-card cep-card-peach cep-action-card-clickable"
+              onClick={handleIntroCardClick}
               role="button"
               tabIndex={0}
             >
@@ -1757,9 +1793,6 @@ export default function CategoryExplorerPortal({
               <p className="cep-action-desc">
                 Exam overview, posts, eligibility, pattern and important dates
               </p>
-              <span className="cep-action-card-badge badge-peach">
-                {introCount > 0 ? '1 Comprehensive Guide' : 'Read Overview'}
-              </span>
               <div className="cep-action-arrow-circle btn-peach" aria-hidden="true">
                 <ArrowRight size={15} strokeWidth={2.5} />
               </div>
@@ -1864,157 +1897,9 @@ export default function CategoryExplorerPortal({
             </div>
           </div>
 
-          {/* ── Collapsible Examination Introduction & Overview Section ── */}
-          <section className="cep-intro-collapsible-section" aria-label={`Introduction for ${selectedExam.name}`}>
-            <div
-              className="cep-intro-collapsible-header"
-              onClick={() => setIsIntroExpanded(!isIntroExpanded)}
-              role="button"
-              tabIndex={0}
-              aria-expanded={isIntroExpanded}
-            >
-              <div className="cep-intro-header-left">
-                <div className="cep-intro-header-icon-wrap">
-                  <BookOpen size={20} />
-                </div>
-                <div>
-                  <div className="cep-intro-header-title-row">
-                    <span className="cep-header-bar green-bar" />
-                    <h3 className="cep-intro-header-title">
-                      Official Introduction & Examination Overview
-                    </h3>
-                    <span className="cep-intro-header-badge">
-                      {intro ? 'Official Handbook' : 'Curated Overview'}
-                    </span>
-                  </div>
-                  <p className="cep-intro-header-desc">
-                    Pattern, eligibility criteria, stages of examination and key requirements for {selectedExam.name}
-                  </p>
-                </div>
-              </div>
-
-              <div className="cep-intro-toggle-wrap">
-                <span className="cep-intro-toggle-text">
-                  {isIntroExpanded ? 'Collapse' : 'Expand'}
-                </span>
-                <div className={`cep-intro-toggle-arrow ${isIntroExpanded ? 'open' : ''}`}>
-                  <ChevronDown size={18} />
-                </div>
-              </div>
-            </div>
-
-            {isIntroExpanded && (
-              <div className="cep-intro-collapsible-body animate-fade-in">
-                {contentLoading ? (
-                  <div className="cep-intro-loading">
-                    <RefreshCw size={18} className="animate-spin" />
-                    <span>Loading examination introduction…</span>
-                  </div>
-                ) : intro?.source === 'manual' && intro?.body ? (
-                  <div className="cep-intro-manual-container">
-                    <div
-                      className="intro-manual-body cep-manual-content"
-                      dangerouslySetInnerHTML={{ __html: intro.body }}
-                    />
-                  </div>
-                ) : intro?.source === 'auto' && intro?.resource ? (
-                  <div className="cep-intro-auto-container">
-                    <div className="cep-intro-auto-banner">
-                      <div className="cep-intro-auto-info">
-                        <span className="cep-intro-auto-kicker">COMPREHENSIVE HANDBOOK</span>
-                        <h4 className="cep-intro-auto-title">
-                          {intro.resource.title || `${selectedExam.name} Official Introduction`}
-                        </h4>
-                        <p className="cep-intro-auto-desc">
-                          Complete introduction covering recruitment notice, syllabus breakdown, qualification requirements, pattern, marking scheme, and cutoff trends.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        className="cep-intro-read-btn"
-                        onClick={handleIntroCardClick}
-                      >
-                        <BookOpen size={16} />
-                        <span>Read in Book Reader</span>
-                        <ArrowRight size={14} />
-                      </button>
-                    </div>
-
-                    {/* Key Highlights Grid */}
-                    <div className="cep-intro-highlights-grid">
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Conducting Body</span>
-                        <span className="cep-highlight-value">{conductingName}</span>
-                      </div>
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Examination Tier / Level</span>
-                        <span className="cep-highlight-value">{safeRegionLevel || 'Central Level'}</span>
-                      </div>
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Minimum Qualification</span>
-                        <span className="cep-highlight-value">{selectedExam.educational_qualification || selectedExam.qualification || 'Graduate / 10+2 / Secondary'}</span>
-                      </div>
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Selection Framework</span>
-                        <span className="cep-highlight-value">Computer Based Test (CBT) + Skill/Interview</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  /* Fallback Comprehensive Overview when intro document is in processing */
-                  <div className="cep-intro-fallback-container">
-                    <div className="cep-intro-highlights-grid">
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Examination</span>
-                        <span className="cep-highlight-value">{selectedExam.name || selectedExam.title || 'Examination'}</span>
-                      </div>
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Cadre & Category</span>
-                        <span className="cep-highlight-value">{selectedExam.category || profile?.category_name || 'General'}</span>
-                      </div>
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Level & Region</span>
-                        <span className="cep-highlight-value">{safeRegionLevel || 'All India'}</span>
-                      </div>
-                      <div className="cep-intro-highlight-card">
-                        <span className="cep-highlight-label">Mode of Test</span>
-                        <span className="cep-highlight-value">Computer Based Examination (CBT)</span>
-                      </div>
-                    </div>
-
-                    <div className="cep-intro-overview-prose">
-                      <h4 className="cep-prose-title">About {selectedExam.name}</h4>
-                      <p>
-                        {selectedExam.description ||
-                          `The ${selectedExam.name} is a premier government competitive examination offering coveted career opportunities with structured pay scales, medical benefits, and long-term security. Candidates are evaluated across general intelligence, awareness, quantitative aptitude, and core domain comprehension.`}
-                      </p>
-
-                      <div className="cep-intro-prose-boxes">
-                        <div className="cep-prose-box">
-                          <h5>Examination Stages</h5>
-                          <ul>
-                            <li><strong>Tier / Phase 1:</strong> Preliminary screening test evaluating core aptitude and speed.</li>
-                            <li><strong>Tier / Phase 2:</strong> In-depth descriptive or sectional domain knowledge assessment.</li>
-                            <li><strong>Final Verification:</strong> Document verification and requisite medical/physical assessment.</li>
-                          </ul>
-                        </div>
-                        <div className="cep-prose-box">
-                          <h5>Recommended Strategy</h5>
-                          <ul>
-                            <li>Master fundamentals with the dedicated <strong>Guidebooks</strong>.</li>
-                            <li>Review high-yield formulas with concise <strong>Précis Notes</strong>.</li>
-                            <li>Solve authentic <strong>Previous Year Questions (PYQs)</strong> to identify trends.</li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
           {/* ── Jobs Based on This Exam Section ── */}
+          {/* Professional qualifications are not recruitment drives — hide job listings there. */}
+          {!isProfessionalCategory && (
           <div className="cep-exam-jobs-container">
             <div className="cep-jobs-head">
               <div className="cep-jobs-head-left">
@@ -2154,6 +2039,7 @@ export default function CategoryExplorerPortal({
               </div>
             )}
           </div>
+          )}
         </section>
       </div>
     );
@@ -2404,7 +2290,7 @@ export default function CategoryExplorerPortal({
                 { id: 'graduate', label: 'Graduate' },
                 { id: '10+2', label: '10+2 Level' },
                 { id: 'matric', label: 'Matriculation' },
-                { id: 'technical', label: 'Technical' },
+                ...(isProfessionalCategory ? [] : [{ id: 'technical', label: 'Technical' }]),
               ].map((q) => (
                 <button
                   key={q.id}
@@ -2478,10 +2364,12 @@ export default function CategoryExplorerPortal({
                         <p className="cep-card-desc">{cardData.description}</p>
 
                         <div className="cep-card-pills-row">
+                          {cardData.qualText && (
                           <span className={`cep-pill ${cardData.qualTheme}`}>
                             {renderQualIcon(cardData.qualIcon)}
                             <span>{cardData.qualText}</span>
                           </span>
+                          )}
                           <span className="cep-pill cep-pill-level">
                             <Landmark size={12} strokeWidth={2.2} />
                             <span>{cardData.levelText}</span>
@@ -2494,11 +2382,15 @@ export default function CategoryExplorerPortal({
                             <Users size={13} className="cep-meta-icon" />
                             <span>{cardData.postText}</span>
                           </div>
+                          {cardData.freqText && (
+                          <>
                           <span className="cep-meta-divider">|</span>
                           <div className="cep-meta-item">
                             <Calendar size={13} className="cep-meta-icon" />
                             <span>{cardData.freqText}</span>
                           </div>
+                          </>
+                          )}
                         </div>
 
                         <button
@@ -2597,7 +2489,7 @@ export default function CategoryExplorerPortal({
               </div>
               <input
                 type="text"
-                placeholder={`Search ${profile.category_name} exams (e.g. MTS, CGL, Constable, JE)...`}
+                placeholder={`Search ${profile.category_name} exams...`}
                 value={overviewSearch}
                 onChange={(e) => setOverviewSearch(e.target.value)}
                 className="cep-overview-search-input"
@@ -2626,7 +2518,7 @@ export default function CategoryExplorerPortal({
                   { id: 'graduate', label: 'Graduate' },
                   { id: '10+2', label: '10+2 Level' },
                   { id: 'matric', label: 'Matriculation' },
-                  { id: 'technical', label: 'Technical' },
+                  ...(isProfessionalCategory ? [] : [{ id: 'technical', label: 'Technical' }]),
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -2679,23 +2571,18 @@ export default function CategoryExplorerPortal({
             {renderColHeader('about', `About ${profile.category_name}`)}
 
             <div className="cep-acc-body" id="cep-acc-about" hidden={isPhone && !openSections.about}>
-            <p className={`cep-about-text ${aboutExpanded ? 'expanded' : ''}`}>{profile.about_text}</p>
+            <p className={`cep-about-text ${aboutExpanded ? 'expanded' : ''}`}>
+              {isProfessionalCategory
+                ? `Professional qualifications in ${profile.category_name} — Chartered Accountancy, Company Secretary, Cost & Management Accountancy and Chartered Financial Analysis. Access structured study material, previous year papers and timed mock tests for each qualification with Veer Next.`
+                : profile.about_text}
+            </p>
             <button type="button" className="cep-about-more-btn" aria-expanded={aboutExpanded} onClick={() => setAboutExpanded(v => !v)}>
               <span>{aboutExpanded ? 'Show less' : 'Read more'}</span>
               <ArrowRight size={13} />
             </button>
 
             <div className="cep-meta-grid">
-              <div className="cep-meta-cell">
-                <div className="cep-meta-icon-box">
-                  <Monitor size={17} />
-                </div>
-                <div className="cep-meta-info">
-                  <span className="cep-meta-label">Exam Mode</span>
-                  <span className="cep-meta-value">{profile.exam_mode || 'Online (CBT)'}</span>
-                </div>
-              </div>
-
+              {!isProfessionalCategory && (
               <div className="cep-meta-cell">
                 <div className="cep-meta-icon-box">
                   <Award size={17} />
@@ -2705,16 +2592,7 @@ export default function CategoryExplorerPortal({
                   <span className="cep-meta-value">{profile.post_level || 'Group B & C'}</span>
                 </div>
               </div>
-
-              <div className="cep-meta-cell">
-                <div className="cep-meta-icon-box">
-                  <GraduationCap size={17} />
-                </div>
-                <div className="cep-meta-info">
-                  <span className="cep-meta-label">Eligibility</span>
-                  <span className="cep-meta-value">{profile.eligibility || 'Graduate / 10+2'}</span>
-                </div>
-              </div>
+              )}
 
               <div className="cep-meta-cell">
                 <div className="cep-meta-icon-box">
@@ -2820,7 +2698,7 @@ export default function CategoryExplorerPortal({
           {whyChooseList.map((item, idx) => {
             const IconComponent = item.icon;
             return (
-              <div key={idx} className="cep-why-pillar-item">
+              <Link key={idx} to={item.to} className="cep-why-pillar-item" style={{ textDecoration: 'none' }}>
                 <div className={`cep-why-icon-bubble bubble-${item.color}`}>
                   <IconComponent size={19} />
                 </div>
@@ -2828,7 +2706,7 @@ export default function CategoryExplorerPortal({
                   <h4 className="cep-why-item-title">{item.title}</h4>
                   <p className="cep-why-item-desc">{item.desc}</p>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
@@ -2860,11 +2738,11 @@ export default function CategoryExplorerPortal({
               </div>
               <div className="lc-promo-stat-item">
                 <CheckCircle2 size={16} className="lc-promo-stat-icon" />
-                <span>50+ Government Exams</span>
+                <span>1,200+ Government Exams</span>
               </div>
               <div className="lc-promo-stat-item">
                 <CheckCircle2 size={16} className="lc-promo-stat-icon" />
-                <span>100% Free for Ex-Servicemen</span>
+                <span>Exclusive benefits for Ex-Servicemen</span>
               </div>
             </div>
 

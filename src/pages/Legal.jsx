@@ -41,7 +41,7 @@ const Legal = () => {
 
           <section style={{ borderTop: '1px solid #eee', paddingTop: '2rem', marginTop: '2rem' }}>
             <p style={{ fontWeight: '700', color: 'var(--c-ink-1, #111)' }}>Veteran Works Private Limited</p>
-            <p style={{ fontSize: '0.9rem', color: 'var(--c-ink-4, #666)' }}>CIN: [Corporate Identification Number]</p>
+            <p style={{ fontSize: '0.9rem', color: 'var(--c-ink-4, #666)' }}>CIN: U85499KA2024PTC184428</p>
             <p style={{ fontSize: '0.9rem', color: 'var(--c-ink-4, #666)' }}>Registered Office: 225, 3rd C Cross Rd, Block 2, 3rd Stage, Basaveshwar Nagar, Bengaluru, Karnataka 560079</p>
           </section>
         </div>

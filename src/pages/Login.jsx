@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { registerDeviceSession } from '../lib/deviceSessionGuard';
 import { ShieldCheck, Mail, Phone as PhoneIcon, ArrowLeft, Briefcase, User, Eye, EyeOff, Lock, UserPlus, KeyRound } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Tabs from '../components/ui/Tabs';
@@ -286,6 +287,12 @@ const Login = () => {
           showMsg(error.message, 'error');
         }
       } else {
+        const deviceCheck = await registerDeviceSession(supabase, data.user);
+        if (!deviceCheck.allowed) {
+          showMsg(deviceCheck.message, 'error');
+          setLoading(false);
+          return;
+        }
         // Check if profiling is done
         const { data: profile } = await supabase
           .from('user_profiles')
@@ -344,6 +351,12 @@ const Login = () => {
       if (error) {
         showMsg('Invalid employer credentials.', 'error');
       } else {
+        const deviceCheck = await registerDeviceSession(supabase, data.user);
+        if (!deviceCheck.allowed) {
+          showMsg(deviceCheck.message, 'error');
+          setLoading(false);
+          return;
+        }
         const employerSession = {
           email: loginEmail,
           name: loginEmail.includes('@veernxt.in') 
