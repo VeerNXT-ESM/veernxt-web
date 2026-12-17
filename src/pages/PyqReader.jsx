@@ -139,24 +139,32 @@ export default function PyqReader() {
                   <span style={{ fontWeight: 800, color: 'var(--ios-olive)', fontSize: '0.95rem' }}>{q.question_number || idx + 1}.</span>
                   <p style={{ margin: 0, fontSize: '0.95rem', lineHeight: 1.5, color: 'var(--ios-text)' }}>{q.question_text}</p>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginLeft: '1.5rem' }}>
-                  {Object.entries(q.options || {}).map(([key, value]) => {
-                    const isCorrect = key === q.correct_answer;
-                    return (
-                      <div key={key} style={{
-                        display: 'flex', alignItems: 'flex-start', gap: '0.5rem', padding: '0.5rem 0.75rem',
-                        fontSize: '0.88rem', lineHeight: 1.4,
-                        background: isCorrect ? 'rgba(75,107,50,0.08)' : 'transparent',
-                        color: isCorrect ? 'var(--ios-olive)' : '#374151',
-                        fontWeight: isCorrect ? 700 : 400,
-                        border: isCorrect ? '1px solid var(--ios-olive)' : '1px solid transparent'
-                      }}>
-                        {isCorrect ? <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '0.1rem' }} /> : <span style={{ width: '16px', flexShrink: 0 }}>{key}.</span>}
-                        <span>{value}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+                {(() => {
+                  const visibleOptions = Object.entries(q.options || {}).filter(
+                    ([, val]) => val !== null && val !== undefined && String(val).trim() !== ''
+                  );
+                  if (visibleOptions.length === 0) return null;
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginLeft: '1.5rem' }}>
+                      {visibleOptions.map(([key, value]) => {
+                        const isCorrect = key === q.correct_answer;
+                        return (
+                          <div key={key} style={{
+                            display: 'flex', alignItems: 'flex-start', gap: '0.5rem', padding: '0.5rem 0.75rem',
+                            fontSize: '0.88rem', lineHeight: 1.4,
+                            background: isCorrect ? 'rgba(75,107,50,0.08)' : 'transparent',
+                            color: isCorrect ? 'var(--ios-olive)' : '#374151',
+                            fontWeight: isCorrect ? 700 : 400,
+                            border: isCorrect ? '1px solid var(--ios-olive)' : '1px solid transparent'
+                          }}>
+                            {isCorrect ? <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '0.1rem' }} /> : <span style={{ width: '16px', flexShrink: 0 }}>{key}.</span>}
+                            <span>{value}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 {q.explanation && (
                   <p style={{
                     margin: '1rem 0 0 1.5rem', fontSize: '0.82rem', color: 'var(--c-ink-4, #64748b)', lineHeight: 1.5,

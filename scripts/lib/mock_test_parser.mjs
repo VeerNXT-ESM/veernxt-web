@@ -20,7 +20,7 @@ export async function docxText(file) {
 
 function declaredCount(text) {
   const head = text.slice(0, 2500);
-  const m = head.match(/\b(\d{2,3})[ \t]+Questions\b/i) || head.match(/Total\s+Questions\s*:\s*(\d{2,3})/i) || head.match(/Questions\s*:\s*(\d{2,3})/i);
+  const m = head.match(/Total\s+Questions\s*:\s*(\d{2,3})/i) || head.match(/Questions\s*:\s*(\d{2,3})/i) || head.match(/\b(\d{2,3})[ \t]+Questions\b/i);
   return m ? parseInt(m[1], 10) : null;
 }
 
@@ -147,25 +147,39 @@ function parseOptions(lines) {
 }
 
 const ANS_RES = [
-  /(?:✔|✓)?[ \t]*Correct[ \t]+Answer[ \t]*:?[ \t]*(?:Option[ \t]*)?\(?([A-Da-d])\)?(?![A-Za-z])(?:[ \t).:–-]+(.*))?$/m,
-  /^[ \t]*(?:✔|✓)?[ \t]*Ans(?:wer)?[ \t]*[:.][ \t]*(?:Option[ \t]*)?\(?([A-Da-d])\)?(?![A-Za-z])(?:[ \t).:–-]+(.*))?$/m,
-  /Correct\s+Answer\s*\n+\s*Option\s*\(?([A-Da-d])\)?()/m,
+  /(?:✔|✓)?[ \t]*Correct[ \t]+Answer[ \t]*:?[ \t]*(?:Option[ \t]*)?\(?([A-Da-d])\)?(?![A-Za-z])(?:[ \t).:–-]+(.*))?$/im,
+  /^[ \t]*(?:✔|✓)?[ \t]*Ans(?:wer)?[ \t]*[:.][ \t]*(?:Option[ \t]*)?\(?([A-Da-d])\)?(?![A-Za-z])(?:[ \t).:–-]+(.*))?$/im,
+  /Correct\s+Answer\s*\n+\s*Option\s*\(?([A-Da-d])\)?()/im,
   // "Correct Option: (2) Brave" (options numbered 1-4)
-  /^[ \t]*Correct[ \t]+Option[ \t]*:?[ \t]*\(?([A-Da-d1-4])\)?(?![A-Za-z0-9])(?:[ \t).:–-]+(.*))?$/m,
-  // "Answer:" alone, letter + text on the next line ("C. 2 and 3 only")
-  /^[ \t]*(?:Correct[ \t]+)?(?:Answer|Ans)[ \t]*:?[ \t]*\n+[ \t]*\(?([A-Da-d])\)?[.):][ \t]*(.*)$/m,
+  /^[ \t]*Correct[ \t]+Option[ \t]*:?[ \t]*\(?([A-Da-d1-4])\)?(?![A-Za-z0-9])(?:[ \t).:–-]+(.*))?$/im,
+  // "Answer:" alone, letter (optional punctuation/text) on the next line ("C. 2 and 3 only" or standalone "B")
+  /^[ \t]*(?:Correct[ \t]+)?(?:Answer|Ans)[ \t]*:?[ \t]*\n+[ \t]*\(?([A-Da-d])\)?(?![A-Za-z])(?:[ \t.):–-]+(.*))?$/im,
 ];
 
 export function parseMockText(rawText) {
   rawText = rawText.replace(/\*\*/g, ''); // markdown bold ("**Q31. ...**")
   const declared = declaredCount(rawText);
-  // Answer Key table at the end: "Answer Key" followed by "1. B 2. C ..." pairs.
+  // Answer Key table at the end: "Answer Key" followed by "1. B 2. C ..." pairs (use last occurrence so header notes don't shadow it).
   const keyMap = {};
-  const ak = rawText.search(/Answer\s*Key/i);
-  if (ak > rawText.length * 0.5) for (const m of rawText.slice(ak).matchAll(/(\d{1,3})\s*[-–.:)]?\s*\(?([A-Ea-e])\)?(?![A-Za-z])/g)) keyMap[parseInt(m[1], 10)] = m[2].toUpperCase();
+  const explMap = {};
+  const akMatches = [...rawText.matchAll(/Answer\s*Key/gi)];
+  const ak = akMatches.length ? akMatches[akMatches.length - 1].index : -1;
+  let bodyForParse = rawText;
+  if (ak > rawText.length * 0.45) {
+    const tail = rawText.slice(ak);
+    for (const m of tail.matchAll(/(\d{1,3})\s*[-–.:)]?\s*\(?([A-Ea-e])\)?(?![A-Za-z])(?:[ \t]*[—–-][ \t]*([^\n]+))?/g)) {
+      const qn = parseInt(m[1], 10);
+      if (!keyMap[qn]) keyMap[qn] = m[2].toUpperCase();
+      if (m[3] && !explMap[qn]) explMap[qn] = m[3].trim();
+    }
+    // Only strip trailing Answer Key block from question parsing if it contains no A/B/C/D options of its own.
+    if (Object.keys(keyMap).length >= 5 && !/\(?A[.)][\s\S]{1,120}\(?B[.)][\s\S]{1,120}\(?C[.)]/i.test(tail)) {
+      bodyForParse = rawText.slice(0, ak);
+    }
+  }
   KEYMAP = keyMap;
-  UNLABELED_N = (rawText.match(/\bE\)\s*\S/g) || []).length >= 8 ? 5 : 4; // "E) ..." options seen throughout -> 5-option paper
-  const text = unglue(rawText);
+  UNLABELED_N = (bodyForParse.match(/\bE\)\s*\S/g) || []).length >= 8 ? 5 : 4; // "E) ..." options seen throughout -> 5-option paper
+  const text = unglue(bodyForParse);
   const lines = text.split('\n');
   let starts = findStarts(lines);
   const questions = [];
@@ -182,7 +196,7 @@ export function parseMockText(rawText) {
   } else { // unnumbered: one chunk per answer marker
     // states: stem -> (answer marker) -> afterAnswer -> [Explanation] -> inExpl -> (blank gap, next text) -> new block
     let buf = []; let n = 0; let state = 'stem'; let gap = false;
-    const flush = () => { if (buf.some((l) => /Correct\s+Answer|^\s*Answer\s*:/i.test(l))) { n++; blocksFrom.push({ n, lines: buf }); } buf = []; state = 'stem'; };
+    const flush = () => { if (buf.some((l) => /Correct\s+Answer|^\s*Ans(?:wer)?\s*:/i.test(l))) { n++; blocksFrom.push({ n, lines: buf }); } buf = []; state = 'stem'; };
     for (const l of lines) {
       const blank = /^\s*$/.test(l);
       if (!blank) {
@@ -193,7 +207,7 @@ export function parseMockText(rawText) {
       if (blank) { gap = true; continue; }
       gap = false;
       if (/Explanation\s*:/i.test(l)) state = 'inExpl';
-      else if (state === 'stem' && /Correct\s+Answer|^\s*Answer\s*:/i.test(l)) state = 'afterAnswer';
+      else if (state === 'stem' && /Correct\s+Answer|^\s*Ans(?:wer)?\s*:/i.test(l)) state = 'afterAnswer';
     }
     flush();
   }
@@ -204,7 +218,7 @@ export function parseMockText(rawText) {
     running++; b.src = b.n; b.n = running; // sections may restart numbering: DB order = document order
     // Trailing section / part headings and "Directions" passages belong to the NEXT questions.
     let cut = bl.length; let trailingPassage = null;
-    const seenAns = bl.findIndex((l) => /Explanation\s*:|Correct\s+Answer|^\s*Answer\s*:/i.test(l));
+    const seenAns = bl.findIndex((l) => /Explanation\s*:|Correct\s+Answer|^\s*Ans(?:wer)?\s*:/i.test(l));
     for (let i = Math.max(seenAns, 0) + 1; i < bl.length; i++) {
       if (/^\s*(SECTION|PART|Section|Part)\b.{0,120}$/.test(bl[i]) && !/Explanation\s*:/i.test(bl[i])) { cut = Math.min(cut, i); const t = bl[i].match(/(?:SECTION|PART|Section|Part)\s*[\w.]*\s*[:\-–]\s*(.+?)\s*(?:\(.*\))?$/); if (t) section = t[1].trim(); }
       const d = bl[i].match(/^\s*Directions?\s*(?:\(?(?:Q(?:uestions?)?\.?\s*)?(\d{1,3})\s*[-–to]+\s*(\d{1,3})\)?)?/i);
@@ -219,7 +233,7 @@ export function parseMockText(rawText) {
     if (ex) q.explanation = ex[1].trim().replace(/\n{2,}/g, '\n') || null;
     for (const re of ANS_RES) {
       const m = pre.match(re);
-      if (m) { q.answer = /[1-4]/.test(m[1]) ? LETTERS[+m[1] - 1] : m[1].toUpperCase(); q.answerText = (m[2] || '').trim().replace(/^[.\s]+/, ''); pre = pre.slice(0, m.index) + pre.slice(m.index + m[0].length); break; }
+      if (m) { q.answer = /[1-4]/.test(m[1]) ? LETTERS[+m[1] - 1] : m[1].toUpperCase(); q.answerText = (m[2] || '').trim().replace(/^[.\s]+/, ''); q._ansSep = m[0]; pre = pre.slice(0, m.index) + pre.slice(m.index + m[0].length); break; }
     }
     // "Ans: (C) North Sikkim   |   explanation": text after a pipe is the explanation when none was given
     if (q.answer && q.answerText.includes('|')) { const [a, ...rest] = q.answerText.split('|'); q.answerText = a.trim(); if (!q.explanation) q.explanation = rest.join('|').trim() || null; }
@@ -235,7 +249,22 @@ export function parseMockText(rawText) {
     if (po.image) q.flags.push('IMAGE_OPTIONS');
     if (!q.options && !po.image) q.flags.push('OPTIONS_NOT_FOUND');
     if (!q.answer && answerAsText && q.options) { const t = norm(answerAsText); const hit = LETTERS.find((L) => norm(q.options[L]) === t) || LETTERS.find((L) => t && norm(q.options[L]).length > 1 && (norm(q.options[L]).includes(t) || t.includes(norm(q.options[L])))); if (hit) { q.answer = hit; q.answerText = answerAsText; } }
-    if (!q.answer && keyMap[b.n]) q.answer = keyMap[b.n];
+    if (!q.answer && keyMap[b.n]) { q.answer = keyMap[b.n]; if (!q.explanation && explMap[b.n]) q.explanation = explMap[b.n]; }
+    // "Ans: B - Explanation text..." puts an inline explanation after a dash rather than the option text.
+    // If answerText doesn't match ANY option A-E and came after " - "/" – "/" — " (or has sentence-length text without an explanation), treat it as explanation.
+    if (q.answer && q.answerText && q.options) {
+      const at = norm(q.answerText);
+      const matchesAnyOption = Object.values(q.options).some((v) => {
+        const nv = norm(v);
+        return nv && at && (nv === at || nv.includes(at) || at.includes(nv));
+      });
+      const hasDashSep = /\)[ \t]*[–—-]|(?<![A-Za-z])[A-Da-d][ \t]+[–—-][ \t]+\S/.test(q._ansSep || '');
+      if (!matchesAnyOption && (hasDashSep || (!q.explanation && q.answerText.length > 25))) {
+        if (!q.explanation) q.explanation = q.answerText;
+        q.answerText = '';
+      }
+    }
+    delete q._ansSep;
     // Leading number remnants like "1." already consumed by START_RES.
     questions.push(q);
   }

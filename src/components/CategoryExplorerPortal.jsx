@@ -637,6 +637,7 @@ export default function CategoryExplorerPortal({
   const urlExamParam = searchParams.get('exam');
   const urlResourceParam = searchParams.get('resource');
   const urlManualParam = searchParams.get('manual');
+  const urlPageParam = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
 
   const divKey = (division || 'central').toLowerCase();
   const cachedForDiv = divisionFilterCache[divKey] || divisionFilterCache.central;
@@ -664,7 +665,8 @@ export default function CategoryExplorerPortal({
   }, []);
   const [viewTransitioning, setViewTransitioning] = useState(false);
   const [showAllExams, setShowAllExams] = useState(urlViewParam !== 'overview');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPageState] = useState(urlPageParam);
+  const prevCatDivRef = useRef(`${categoryName}::${division}`);
   const EXAMS_PER_PAGE = 12;
   const [localDbExams, setLocalDbExams] = useState([]);
 
@@ -683,6 +685,20 @@ export default function CategoryExplorerPortal({
     if (qualFilter === 'technical') setQualFilterState('all');
     if (overviewQualFilter === 'technical') setOverviewQualFilterState('all');
   }, [isProfessionalCategory, qualFilter, overviewQualFilter]);
+
+  const setCurrentPage = useCallback((nextOrFn) => {
+    setCurrentPageState((prev) => {
+      const next = typeof nextOrFn === 'function' ? nextOrFn(prev) : nextOrFn;
+      const safe = Math.max(1, next || 1);
+      setSearchParams((sp) => {
+        const nextSp = new URLSearchParams(sp);
+        if (safe > 1) nextSp.set('page', String(safe));
+        else nextSp.delete('page');
+        return nextSp;
+      }, { replace: true });
+      return safe;
+    });
+  }, [setSearchParams]);
 
   const setQualFilter = useCallback((val) => {
     setQualFilterState(val);
@@ -823,10 +839,17 @@ export default function CategoryExplorerPortal({
     setShowAllExams(isAll);
   }, [urlViewParam, urlExamParam, onSetSidebarCollapsed]);
 
-  // Reset states when switching category or division
+  // Reset states when switching category or division (preserve page when opening/closing an exam)
   useEffect(() => {
-    setExamSearch('');
-    setCurrentPage(1);
+    const nextCatDiv = `${categoryName}::${division}`;
+    const catDivChanged = prevCatDivRef.current !== nextCatDiv;
+    prevCatDivRef.current = nextCatDiv;
+    if (catDivChanged) {
+      setExamSearch('');
+      setCurrentPageState(1);
+    } else if (urlPageParam !== currentPage) {
+      setCurrentPageState(urlPageParam);
+    }
     if (!urlExamParam) setSelectedExam(null);
     if (!urlResourceParam && urlManualParam !== '1') setActiveReadingResource(null);
     setActiveResourceTab('intro');
@@ -837,6 +860,7 @@ export default function CategoryExplorerPortal({
     }
     const rail = document.querySelector('.lc-content-rail');
     if (rail) rail.scrollTo({ top: 0, behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryName, division, urlExamParam, urlResourceParam, urlManualParam, urlViewParam, onSetSidebarCollapsed]);
 
   // Fetch subscription tier

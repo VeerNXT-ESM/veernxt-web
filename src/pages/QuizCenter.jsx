@@ -324,18 +324,22 @@ export default function QuizCenter() {
   const filterQuizByCategory = (q) => {
     const title = (q.title || '').toLowerCase();
     const count = Number(q.playable_questions || q.total_questions || 0);
+    const isExplicitSectional = title.includes('sectional') || title.includes('part ');
+    const isExplicitTopic = title.includes('topic') || title.includes('chapter');
 
     if (activeTab === 'full_mock') {
-      return count >= 60 || title.includes('full') || title.includes('tier-i') || title.includes('tier 1') || title.includes('grand');
+      return !isExplicitSectional && !isExplicitTopic && (
+        count >= 50 || title.includes('full') || title.includes('tier-i') || title.includes('tier 1') || title.includes('grand') || title.includes('mock test')
+      );
     }
     if (activeTab === 'sectional') {
-      return (count >= 20 && count < 60) || title.includes('sectional') || title.includes('part') || ['reasoning', 'mathematics', 'english', 'general awareness'].some(s => title.includes(s));
+      return isExplicitSectional || (count >= 20 && count < 50 && !title.includes('mock test')) || ['reasoning', 'mathematics', 'english', 'general awareness'].some(s => title.includes(s));
     }
     if (activeTab === 'topic_wise') {
-      return count < 20 || title.includes('topic') || title.includes('chapter');
+      return isExplicitTopic || count < 20;
     }
     if (activeTab === 'previous_year') {
-      return title.includes('pyq') || title.includes('202') || title.includes('201') || title.includes('shift') || title.includes('previous');
+      return title.includes('pyq') || title.includes('previous year');
     }
     return true; // 'all'
   };
