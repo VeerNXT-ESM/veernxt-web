@@ -199,11 +199,44 @@ const STATE_BOOK_PATTERNS = [
   { state: 'sikkim', re: /\bsikkim\b/i },
 ];
 
-export function detectRegionInText(text) {
+const STATE_BOARD_HINT_PATTERNS = [
+  { state: 'uttar pradesh', re: /\b(uptet|uppsc|upsssc|up\s*lt|up\s*police|upsi|super\s*tet)\b/i },
+  { state: 'west bengal', re: /\b(wbtet|wbpsc|wbssc|wbcs|wbhrb|wb\s*police)\b/i },
+  { state: 'bihar', re: /\b(bscb|bpsc|bpssc|btsc|bihar\s*police)\b/i },
+  { state: 'rajasthan', re: /\b(rpsc|rsmssb|reet)\b/i },
+  { state: 'punjab', re: /\b(pstet|psssb|ppsc)\b/i },
+  { state: 'haryana', re: /\b(htet|hssc|hpsc)\b/i },
+  { state: 'gujarat', re: /\b(gset|gpsc|gsssb)\b/i },
+  { state: 'maharashtra', re: /\b(mpsc|mahatet|mahagenco)\b/i },
+  { state: 'tamil nadu', re: /\b(tnpsc|tnusrb|tntet)\b/i },
+  { state: 'andhra pradesh', re: /\b(appsc|aptet)\b/i },
+  { state: 'telangana', re: /\b(tspsc|tslprb|tstet)\b/i },
+  { state: 'uttarakhand', re: /\b(utet|ukpsc|uksssc)\b/i },
+  { state: 'himachal pradesh', re: /\b(hppsc|hpssc|hptet)\b/i },
+  { state: 'jammu & kashmir', re: /\b(jkpsc|jkssb|jktet|jk\s*police)\b/i },
+  { state: 'odisha', re: /\b(opsc|ossc|osssc|otet)\b/i },
+  { state: 'jharkhand', re: /\b(jpsc|jssc|jtet)\b/i },
+  { state: 'chhattisgarh', re: /\b(cgpsc|cgvyapam|cgtet)\b/i },
+  { state: 'assam', re: /\b(apsc)\b/i },
+  { state: 'kerala', re: /\b(ktet|kerala\s*psc)\b/i },
+  { state: 'karnataka', re: /\b(ksp)\b/i },
+  { state: 'goa', re: /\b(goa\s*psc)\b/i },
+  { state: 'mizoram', re: /\b(mzjs)\b/i },
+  { state: 'sikkim', re: /\b(spsc)\b/i },
+  { state: 'tripura', re: /\b(tpsc|trbt)\b/i },
+  { state: 'nagaland', re: /\b(npsc)\b/i },
+];
+
+export function detectRegionInText(text, includeBoardHints = false) {
   const s = String(text || '');
   if (!s.trim()) return null;
   for (const { state, re } of STATE_BOOK_PATTERNS) {
     if (re.test(s)) return state;
+  }
+  if (includeBoardHints) {
+    for (const { state, re } of STATE_BOARD_HINT_PATTERNS) {
+      if (re.test(s)) return state;
+    }
   }
   return null;
 }
@@ -213,21 +246,25 @@ export function detectRegionInText(text) {
  * than the exam's region (e.g. "Puducherry GS" under a "Ladakh" exam, or "Bihar GS" under a Central exam).
  * Generic subject books ("GS & GK", "Mathematics", "Reasoning", "ENGLISH", etc.) always return true.
  */
-export function isResourceRegionCompatible(resourceTitle, examRegionName = '', examName = '') {
+export function isResourceRegionCompatible(resourceTitle, examRegionName = '', examName = '', conductingBodyName = '') {
   const bookRegion = detectRegionInText(resourceTitle);
   if (!bookRegion) return true; // Generic / All-India subject book
 
   const rawRegion = String(examRegionName || '').trim();
   const isCentral = /^(central|all\s*india|national)$/i.test(rawRegion);
-  const examRegion = isCentral ? null : (detectRegionInText(rawRegion) || detectRegionInText(examName));
+  // Even when lc_exams.region is flagged "Central", many state exams (e.g. JKSSB, HTET, BSCB Clerk, SSC Delhi Police)
+  // carry their state/UT in examName or conducting_body — detect that before treating as pan-India Central.
+  const examRegion = (!isCentral ? detectRegionInText(rawRegion, true) : null)
+    || detectRegionInText(examName, true)
+    || detectRegionInText(conductingBodyName, true);
 
-  // Central exams (no state/UT region) should never show a state/UT-specific GS book
-  if (isCentral || (!examRegion && !rawRegion)) return false;
-  if (!examRegion) return true;
-  return bookRegion === examRegion;
+  if (examRegion) return bookRegion === examRegion;
+  // Genuine pan-India Central exams (no state/UT detected anywhere) should not show state-specific GS books
+  if (isCentral || !rawRegion) return false;
+  return true;
 }
 
-export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '', examName = '' } = {}) {
+export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '', examName = '', conductingBodyName = '' } = {}) {
   if (!Array.isArray(mappedRows) || mappedRows.length === 0) return [];
 
   // Deduplicate exact same resource titles (e.g. duplicate "Uttarakhand GS" map rows),
@@ -240,7 +277,7 @@ export function buildAlignedBooksForExam(mappedRows = [], { examStateName = '', 
     // Never show Draft/unpublished books (e.g. "Mathematics 2026 NEW" Draft duplicate) to end users
     if (r.status && String(r.status).toLowerCase() !== 'published') continue;
     if (r.chapter_count != null && Number(r.chapter_count) <= 0) continue;
-    if ((examStateName || examName) && !isResourceRegionCompatible(title, examStateName, examName)) continue;
+    if ((examStateName || examName || conductingBodyName) && !isResourceRegionCompatible(title, examStateName, examName, conductingBodyName)) continue;
 
     const key = title.toLowerCase().replace(/\s+/g, ' ');
     const prev = bestByTitle.get(key);

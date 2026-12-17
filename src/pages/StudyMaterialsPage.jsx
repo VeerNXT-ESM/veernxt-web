@@ -266,7 +266,7 @@ export default function StudyMaterialsPage() {
       try {
         const { data, error } = await supabase
           .from('lc_exams')
-          .select('id, name, category, region:lc_regions(name, level)')
+          .select('id, name, category, region:lc_regions(name, level), conducting_body:lc_conducting_bodies(name)')
           .ilike('category', categoryParam)
           .order('name');
 
@@ -305,7 +305,7 @@ export default function StudyMaterialsPage() {
             try {
               const { data: directExam } = await supabase
                 .from('lc_exams')
-                .select('id, name, category, region:lc_regions(name, level)')
+                .select('id, name, category, region:lc_regions(name, level), conducting_body:lc_conducting_bodies(name)')
                 .eq('id', targetId)
                 .maybeSingle();
               if (directExam) {
@@ -420,8 +420,35 @@ export default function StudyMaterialsPage() {
             resRows = fetchedRows.filter((r) => {
               const t = (r.title || '').toLowerCase();
               const hasContent = Number(r.chapter_count || 0) > 0;
+              const isPublished = !r.status || String(r.status).toLowerCase() === 'published';
               const isNonExistentCentralGS = /\bcentral\s*(gs|general\s*studies)\b/i.test(t);
-              return hasContent && !isNonExistentCentralGS;
+              return isPublished && hasContent && !isNonExistentCentralGS;
+            });
+          }
+        }
+
+        // If lc_exam_resource_map has 0 Published rows for this exam+category, fall back to Published rows matching exam_name
+        if (resRows.length === 0 && selectedExam?.name) {
+          let fb = await supabase
+            .from('resources')
+            .select('resource_id, title, category, format, chapter_count, status')
+            .eq('exam_name', selectedExam.name)
+            .eq('category', catFilter)
+            .eq('status', 'Published');
+          if (!fb.data || fb.data.length === 0) {
+            const escaped = selectedExam.name.replace(/[%_]/g, (c) => `\\${c}`);
+            fb = await supabase
+              .from('resources')
+              .select('resource_id, title, category, format, chapter_count, status')
+              .ilike('exam_name', `%${escaped}%`)
+              .eq('category', catFilter)
+              .eq('status', 'Published')
+              .limit(50);
+          }
+          if (fb.data) {
+            resRows = fb.data.filter((r) => {
+              const t = (r.title || '').toLowerCase();
+              return Number(r.chapter_count || 0) > 0 && !/\bcentral\s*(gs|general\s*studies)\b/i.test(t);
             });
           }
         }
@@ -437,19 +464,20 @@ export default function StudyMaterialsPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedExam?.id, isGuide]);
+  }, [selectedExam?.id, selectedExam?.name, isGuide]);
 
   // Build book cards 1:1 from Admin Portal's lc_exam_resource_map mappings (no fake/fabricated books)
   const booksWithCombinations = useMemo(() => {
     const aligned = buildAlignedBooksForExam(examLinkedRows, {
       examStateName: selectedExam?.region?.name || '',
       examName: selectedExam?.name || '',
+      conductingBodyName: selectedExam?.conducting_body?.name || '',
     });
     return aligned.map((book, idx) => ({
       ...book,
       combo: getRandomCombination(idx),
     }));
-  }, [examLinkedRows, selectedExam?.region?.name, selectedExam?.name]);
+  }, [examLinkedRows, selectedExam?.region?.name, selectedExam?.name, selectedExam?.conducting_body?.name]);
 
   const checkScroll = () => {
     if (booksScrollRef.current) {

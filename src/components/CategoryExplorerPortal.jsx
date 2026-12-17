@@ -1121,7 +1121,13 @@ export default function CategoryExplorerPortal({
     markAsCompleted,
     loading: contentLoading,
     error: contentError,
-  } = useExamContent(selectedExam?.name || selectedExam?.title, selectedExam?.careerTrack, examTargetId, selectedExam?.region?.name || selectedExam?.state_ut || '');
+  } = useExamContent(
+    selectedExam?.name || selectedExam?.title,
+    selectedExam?.careerTrack,
+    examTargetId,
+    selectedExam?.region?.name || selectedExam?.state_ut || '',
+    selectedExam?.conducting_body?.name || selectedExam?.conductingBody || ''
+  );
 
   const guideItems = byCategory?.Guide || [];
   const precisItems = byCategory?.Precis || [];

@@ -87,16 +87,30 @@ async function fetchMappedResources(examId) {
 // quizzes always use this chain since lc_exam_quiz_map has never actually
 // been populated (0 rows as of 2026-09-17, see status_report.md).
 async function fetchResourcesFallback(examName, careerTrack) {
-  let resData = await supabase.from('resources').select(RESOURCE_LEAN_COLS).eq('exam_name', examName);
+  let resData = await supabase
+    .from('resources')
+    .select(RESOURCE_LEAN_COLS)
+    .eq('exam_name', examName)
+    .eq('status', 'Published');
 
   if (!resData.data || resData.data.length === 0) {
     const escaped = examName.replace(/[%_]/g, (c) => `\\${c}`);
-    resData = await supabase.from('resources').select(RESOURCE_LEAN_COLS).ilike('exam_name', `%${escaped}%`).limit(25);
+    resData = await supabase
+      .from('resources')
+      .select(RESOURCE_LEAN_COLS)
+      .ilike('exam_name', `%${escaped}%`)
+      .eq('status', 'Published')
+      .limit(50);
   }
 
   if ((!resData.data || resData.data.length === 0) && careerTrack) {
     const fallbackTerm = careerTrackKeyword(examName, careerTrack);
-    resData = await supabase.from('resources').select(RESOURCE_LEAN_COLS).ilike('exam_name', `%${fallbackTerm}%`).limit(25);
+    resData = await supabase
+      .from('resources')
+      .select(RESOURCE_LEAN_COLS)
+      .ilike('exam_name', `%${fallbackTerm}%`)
+      .eq('status', 'Published')
+      .limit(50);
   }
 
   return resData.data || [];
@@ -328,7 +342,7 @@ export async function getExamResourceCount(examId, examName) {
  * Introduction card manages, rather than the ambiguous multi-row Intro
  * category in the resource-mapping chain above.
  */
-export function useExamContent(examName, careerTrack, examId, examRegionName = '') {
+export function useExamContent(examName, careerTrack, examId, examRegionName = '', examConductingBody = '') {
   const navigate = useNavigate();
   const [byCategory, setByCategory] = useState(() => groupByCategory([]));
   const [quizzes, setQuizzes] = useState([]);
@@ -340,7 +354,7 @@ export function useExamContent(examName, careerTrack, examId, examRegionName = '
   useEffect(() => {
     if (!examName) return;
     let mounted = true;
-    const cacheKey = `${examId || ''}::${examName}::${careerTrack || ''}::${examRegionName || ''}`;
+    const cacheKey = `${examId || ''}::${examName}::${careerTrack || ''}::${examRegionName || ''}::${examConductingBody || ''}`;
     const cached = EXAM_CONTENT_CACHE.get(cacheKey);
     if (cached && Date.now() - cached.ts < EXAM_CACHE_TTL_MS) {
       setByCategory(cached.grouped);
@@ -360,7 +374,7 @@ export function useExamContent(examName, careerTrack, examId, examRegionName = '
         const resolvedUuid = examId ? await resolveLcExamUuid(examId) : null;
 
         // Fetch mapped resources, quizzes, intro, and user read history in parallel
-        const [mappedResult, quizRows, introData, completedIds, regionFromDb] = await Promise.all([
+        const [mappedResult, quizRows, introData, completedIds, examMetaFromDb] = await Promise.all([
           resolvedUuid ? fetchMappedResources(resolvedUuid) : Promise.resolve({ resources: [], mappedCategories: new Set() }),
           fetchQuizzesForExam(examName, careerTrack, resolvedUuid || examId),
           resolvedUuid ? fetchExamIntro(resolvedUuid) : Promise.resolve(null),
@@ -378,17 +392,28 @@ export function useExamContent(examName, careerTrack, examId, examRegionName = '
               return new Set();
             }
           })(),
-          (!examRegionName && resolvedUuid)
-            ? supabase.from('lc_exams').select('region:lc_regions(name, level)').eq('id', resolvedUuid).maybeSingle().then((r) => r.data?.region?.name || '').catch(() => '')
-            : Promise.resolve(examRegionName),
+          ((!examRegionName || !examConductingBody) && resolvedUuid)
+            ? supabase
+                .from('lc_exams')
+                .select('region:lc_regions(name, level), conducting_body:lc_conducting_bodies(name)')
+                .eq('id', resolvedUuid)
+                .maybeSingle()
+                .then((r) => ({ region: r.data?.region?.name || '', body: r.data?.conducting_body?.name || '' }))
+                .catch(() => ({ region: '', body: '' }))
+            : Promise.resolve({ region: examRegionName, body: examConductingBody }),
         ]);
 
-        const effectiveRegion = examRegionName || regionFromDb || '';
+        const effectiveRegion = examRegionName || examMetaFromDb?.region || '';
+        const effectiveBody = examConductingBody || examMetaFromDb?.body || '';
 
-        // Only run slow exam-name fallback if neither Guide nor Precis was mapped in lc_exam_resource_map
-        // (avoids 3 sequential full-table ilike scans just because PYQ is not stored in lc_exam_resource_map)
-        const hasCoreMapped = mappedResult.mappedCategories.has('Guide') || mappedResult.mappedCategories.has('Precis');
-        const uncoveredCategories = RESOURCE_CATEGORIES.filter((c) => !mappedResult.mappedCategories.has(c));
+        // Check which categories already have Published mapped resources (not just Draft rows!)
+        const publishedMappedCats = new Set(
+          mappedResult.resources
+            .filter((r) => !r.status || String(r.status).toLowerCase() === 'published')
+            .map((r) => r.category)
+        );
+        const hasCoreMapped = publishedMappedCats.has('Guide') && publishedMappedCats.has('Precis');
+        const uncoveredCategories = RESOURCE_CATEGORIES.filter((c) => !publishedMappedCats.has(c));
         const fallbackResources = !hasCoreMapped && uncoveredCategories.length > 0
           ? await fetchResourcesFallback(examName, careerTrack)
           : [];
@@ -398,9 +423,10 @@ export function useExamContent(examName, careerTrack, examId, examRegionName = '
         ].filter((r) => {
           // Never show Draft/unpublished books (e.g. Draft "Mathematics 2026 NEW") to learners
           if (r.status && String(r.status).toLowerCase() !== 'published') return false;
-          // Always filter out other states'/UTs' GS books (e.g. Puducherry GS under a Ladakh exam)
-          if (effectiveRegion || examName) {
-            return isResourceRegionCompatible(r.title, effectiveRegion, examName);
+          if (String(r.category || '').toLowerCase() === 'intro') return true;
+          // Filter out other states'/UTs' GS books while allowing state-named Central-flagged exams
+          if (effectiveRegion || examName || effectiveBody) {
+            return isResourceRegionCompatible(r.title, effectiveRegion, examName, effectiveBody);
           }
           return true;
         });
@@ -431,7 +457,7 @@ export function useExamContent(examName, careerTrack, examId, examRegionName = '
     })();
 
     return () => { mounted = false; };
-  }, [examName, careerTrack, examId, examRegionName]);
+  }, [examName, careerTrack, examId, examRegionName, examConductingBody]);
 
   const markAsCompleted = async (resourceId, subjectKey, completed = true) => {
     const { data: { session } } = await supabase.auth.getSession();
