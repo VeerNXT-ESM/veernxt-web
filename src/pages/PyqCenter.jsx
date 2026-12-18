@@ -121,7 +121,7 @@ export default function PyqCenter() {
             const key = uuid || name.toLowerCase();
             if (!key || seen.has(key)) continue;
             seen.add(key);
-            definedList.push({ id: t.exam_id, lcExamId: uuid, name, isPrimary: Boolean(t.is_primary) });
+            definedList.push({ id: t.exam_id, lcExamId: uuid, name, category: t.exam?.category || '', isPrimary: Boolean(t.is_primary) });
           }
           for (const r of recs) {
             const rawId = r.lc_exam_id || r.exam_id;
@@ -130,7 +130,7 @@ export default function PyqCenter() {
             const key = uuid || name.toLowerCase();
             if (!key || seen.has(key)) continue;
             seen.add(key);
-            definedList.push({ id: rawId, lcExamId: uuid, name, isPrimary: false });
+            definedList.push({ id: rawId, lcExamId: uuid, name, category: r.category || r.career_track || '', isPrimary: false });
           }
           setUserExams(definedList);
 
@@ -185,7 +185,7 @@ export default function PyqCenter() {
           return p.lc_exam_id === activeExamUuid;
         }
         if (p.lc_exam_id) return false;
-        return targetExam?.name ? matchesExamNameStrict(p, [targetExam.name]) : false;
+        return targetExam?.name ? matchesExamNameStrict(p, [targetExam]) : false;
       }
 
       if (profile && !isJobStateCompatible({ title: p.title, body: p.exam_name }, profile)) {
@@ -197,13 +197,13 @@ export default function PyqCenter() {
         if (!picked) return false;
         if (picked.lcExamId && p.lc_exam_id) return p.lc_exam_id === picked.lcExamId;
         if (p.lc_exam_id) return false;
-        return picked.name ? matchesExamNameStrict(p, [picked.name]) : false;
+        return picked.name ? matchesExamNameStrict(p, [picked]) : false;
       }
 
       if (userExams.length > 0) {
         if (p.lc_exam_id && userExamUuids.has(p.lc_exam_id)) return true;
         if (p.lc_exam_id) return false;
-        return userExamNames.length > 0 && matchesExamNameStrict(p, userExamNames);
+        return userExamNames.length > 0 && matchesExamNameStrict(p, userExams);
       }
 
       return true;

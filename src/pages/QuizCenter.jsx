@@ -171,7 +171,7 @@ export default function QuizCenter() {
             const key = uuid || name.toLowerCase();
             if (!key || seen.has(key)) continue;
             seen.add(key);
-            definedList.push({ id: t.exam_id, lcExamId: uuid, name, isPrimary: Boolean(t.is_primary) });
+            definedList.push({ id: t.exam_id, lcExamId: uuid, name, category: t.exam?.category || '', isPrimary: Boolean(t.is_primary) });
           }
           for (const r of recs) {
             const rawId = r.lc_exam_id || r.exam_id;
@@ -180,7 +180,7 @@ export default function QuizCenter() {
             const key = uuid || name.toLowerCase();
             if (!key || seen.has(key)) continue;
             seen.add(key);
-            definedList.push({ id: rawId, lcExamId: uuid, name, isPrimary: false });
+            definedList.push({ id: rawId, lcExamId: uuid, name, category: r.category || r.career_track || '', isPrimary: false });
           }
           setUserExams(definedList);
 
@@ -280,7 +280,7 @@ export default function QuizCenter() {
           const strictNameFallback =
             (!mappedQuizIds || mappedQuizIds.size === 0) &&
             targetExam?.name &&
-            matchesExamNameStrict(quiz, [targetExam.name]);
+            matchesExamNameStrict(quiz, [targetExam]);
           if (!directUuidMatch && !strictNameFallback) continue;
         } else {
           // Never show another state's mock tests (e.g. West Bengal Police for a Uttarakhand user)
@@ -293,13 +293,13 @@ export default function QuizCenter() {
             const directMatch =
               (pickedMapped && pickedMapped.has(quiz.id)) ||
               (picked?.lcExamId && quiz.lc_exam_id === picked.lcExamId);
-            const strictNameMatch = picked?.name && matchesExamNameStrict(quiz, [picked.name]);
+            const strictNameMatch = picked?.name && matchesExamNameStrict(quiz, [picked]);
             if (!directMatch && !strictNameMatch) continue;
           } else if (userExams.length > 0) {
             const directMatch =
               (mappedQuizIds && mappedQuizIds.has(quiz.id)) ||
               (quiz.lc_exam_id && userExamUuids.has(quiz.lc_exam_id));
-            const strictNameMatch = userExamNames.length > 0 && matchesExamNameStrict(quiz, userExamNames);
+            const strictNameMatch = userExamNames.length > 0 && matchesExamNameStrict(quiz, userExams);
             if (!directMatch && !strictNameMatch) continue;
           }
         }

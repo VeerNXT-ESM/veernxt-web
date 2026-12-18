@@ -12,7 +12,7 @@
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const BODY_ONLY_TOKENS = new Set([
-  'ssc', 'rrb', 'ibps', 'upsc', 'apssb', 'dsssb', 'gsssb', 'jkssb', 'ossc',
+  'ssc', 'rrb', 'ibps', 'upsc', 'apssb', 'dsssb', 'gsssb', 'jkssb', 'jkpsc', 'ossc',
   'uppsc', 'upsssc', 'wbssc', 'uksssc', 'ukpsc', 'rpsc', 'bpsc', 'mpsc',
   'hpsc', 'ppsc', 'wbpsc', 'cgpsc', 'mppsc', 'tnpsc', 'kpsc', 'appsc',
   'tspsc', 'hppsc', 'jpsc', 'opsc', 'defence', 'defense', 'police', 'bank',
@@ -25,7 +25,33 @@ const GENERIC_SINGLE_WORDS = new Set([
   'driver', 'drivers', 'officer', 'officers', 'assistant', 'assistants',
   'principal', 'fireman', 'guard', 'guards', 'nurse', 'supervisor',
   'inspector', 'manager', 'engineer', 'attendant', 'steno', 'stenographer',
-  'agniveer', 'volunteer', 'volunteers',
+  'agniveer', 'volunteer', 'volunteers', 'security', 'pharmacist', 'pharmacists',
+  'technician', 'technicians', 'tradesman', 'tradesmen', 'accountant', 'accountants',
+  'translator', 'translators', 'auditor', 'auditors', 'typist', 'typists',
+  'helper', 'helpers', 'watchman', 'chaprasi', 'staff', 'executive', 'executives',
+  'specialist', 'specialists', 'scientific', 'junior', 'senior', 'trainee',
+  'trainees', 'probationary', 'apprentice', 'pgt', 'tgt', 'prt', 'sub',
+  'lecturer', 'lecturers', 'operator', 'operators', 'chemist', 'librarian',
+  'forester', 'patwari', 'mts', 'ldc', 'udc', 'je', 'si', 'asi', 'gds',
+]);
+
+const BROAD_CATEGORY_TOKENS = new Set([
+  'police', 'police ut', 'defence', 'defense', 'teaching education',
+  'teacher recruitment', 'teacher eligibility', 'other government exams',
+  'group b services', 'group c services', 'group c d posts', 'health',
+  'nursing', 'banking', 'insurance', 'ssc', 'railways', 'state pcs',
+  'judiciary', 'central exams', 'state exams', 'ut exams',
+]);
+
+// Generic multi-word role/post titles shared across unrelated agencies (e.g.
+// Police Sub-Inspector vs RRB RPF Sub Inspector, or IB Security Assistant vs State Police)
+const GENERIC_POST_PHRASES = new Set([
+  'sub inspector', 'assistant sub inspector', 'head constable', 'constable gd',
+  'security assistant', 'technical assistant', 'junior engineer', 'senior engineer',
+  'nursing officer', 'staff nurse', 'assistant commandant', 'forest guard',
+  'jail warder', 'data entry operator', 'office assistant', 'multi tasking staff',
+  'junior assistant', 'senior assistant', 'lab attendant', 'medical officer',
+  'post graduate teacher', 'trained graduate teacher', 'primary teacher',
 ]);
 
 export function normalizeExamText(str) {
@@ -46,22 +72,48 @@ function escapeRegExp(str) {
  * Example: "SSC GD Constable (General Duty)" ->
  *   ["ssc gd constable general duty", "ssc gd constable"]
  */
-export function extractExamAliases(examName) {
-  const raw = String(examName || '').trim();
+export function extractExamAliases(examInput) {
+  const isObj = examInput && typeof examInput === 'object';
+  const raw = String(isObj ? (examInput.name || examInput.exam_name || '') : (examInput || '')).trim();
+  const categoryNorm = isObj ? normalizeExamText(examInput.category || examInput.conductingBody || '') : '';
   if (!raw) return [];
 
   const aliases = new Set();
   const fullNorm = normalizeExamText(raw);
-  if (fullNorm.length >= 2) aliases.add(fullNorm);
+  const fullIsGeneric =
+    GENERIC_POST_PHRASES.has(fullNorm) ||
+    (!fullNorm.includes(' ') &&
+      (GENERIC_SINGLE_WORDS.has(fullNorm) || BODY_ONLY_TOKENS.has(fullNorm)));
+
+  if (fullNorm.length >= 2 && !fullIsGeneric) {
+    aliases.add(fullNorm);
+  }
+
+  // If the exam is an organization-scoped generic role (e.g. "Security" under "BARC"
+  // or "MTS" under "India Post"), require the institutional prefix ("barc security").
+  if (
+    categoryNorm &&
+    !BROAD_CATEGORY_TOKENS.has(categoryNorm) &&
+    fullNorm.length >= 2 &&
+    !fullNorm.includes(categoryNorm)
+  ) {
+    aliases.add(`${categoryNorm} ${fullNorm}`);
+  }
 
   // Strip parenthetical suffix: "SSC GD Constable (General Duty)" -> "ssc gd constable"
   const noParens = normalizeExamText(raw.replace(/\([^)]*\)/g, ' '));
-  if (noParens.length >= 3 && !BODY_ONLY_TOKENS.has(noParens)) {
+  if (
+    noParens.length >= 3 &&
+    !BODY_ONLY_TOKENS.has(noParens) &&
+    !GENERIC_SINGLE_WORDS.has(noParens) &&
+    !GENERIC_POST_PHRASES.has(noParens)
+  ) {
     aliases.add(noParens);
   }
 
-  // Extract prefix before dash/en-dash/em-dash/colon: "NDA – National Defence..." -> "nda"
-  const dashSplit = raw.split(/\s*[–—\-:]\s*/);
+  // Extract prefix before spaced hyphen/en-dash/em-dash/colon: "NDA – National Defence..." -> "nda"
+  // Avoid splitting hyphenated compound words like "Sub-Inspector" into "sub".
+  const dashSplit = raw.split(/\s+[-–—]\s+|\s*[–—:]\s*/);
   if (dashSplit.length > 1) {
     const prefixNorm = normalizeExamText(dashSplit[0]);
     if (
@@ -113,16 +165,19 @@ export function matchesExamNameStrict(item, examNames, { allowLinkedMismatch = f
   for (const name of namesList) {
     const aliases = extractExamAliases(name);
     for (const alias of aliases) {
-      // Exact match on item.exam_name always wins
-      if (itemExamNorm && itemExamNorm === alias) return true;
-
       const words = alias.split(' ').filter(Boolean);
       const isSingleWord = words.length === 1;
 
-      // Single generic words ("constables", "clerk", "teacher") never do loose substring match
-      if (isSingleWord && (GENERIC_SINGLE_WORDS.has(alias) || BODY_ONLY_TOKENS.has(alias) || alias.length < 2)) {
+      // Generic single words or bare post phrases never match alone without an institutional prefix
+      if (
+        GENERIC_POST_PHRASES.has(alias) ||
+        (isSingleWord && (GENERIC_SINGLE_WORDS.has(alias) || BODY_ONLY_TOKENS.has(alias) || alias.length < 2))
+      ) {
         continue;
       }
+
+      // Exact match on item.exam_name wins (only after passing generic-word guard)
+      if (itemExamNorm && itemExamNorm === alias) return true;
 
       // Word-boundary match (prevents "nda" matching "secondary" or "commandant")
       const re = new RegExp(`(?:^|\\s)${escapeRegExp(alias)}(?:\\s|$)`);
@@ -271,7 +326,14 @@ export async function loadUserDefinedExams(supabase, userId) {
     const key = uuid || name.toLowerCase();
     if (!key || seenNames.has(key)) continue;
     seenNames.add(key);
-    userExams.push({ id: t.exam_id, lcExamId: uuid, name, isPrimary: Boolean(t.is_primary), source: 'target' });
+    userExams.push({
+      id: t.exam_id,
+      lcExamId: uuid,
+      name,
+      category: t.exam?.category || '',
+      isPrimary: Boolean(t.is_primary),
+      source: 'target',
+    });
   }
 
   // 2. Profiling recommendations
@@ -282,7 +344,14 @@ export async function loadUserDefinedExams(supabase, userId) {
     const key = uuid || name.toLowerCase();
     if (!key || seenNames.has(key)) continue;
     seenNames.add(key);
-    userExams.push({ id: rawId, lcExamId: uuid, name, isPrimary: false, source: 'recommendation' });
+    userExams.push({
+      id: rawId,
+      lcExamId: uuid,
+      name,
+      category: r.category || r.career_track || '',
+      isPrimary: false,
+      source: 'recommendation',
+    });
   }
 
   return {

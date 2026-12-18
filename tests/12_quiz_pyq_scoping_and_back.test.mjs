@@ -81,6 +81,55 @@ test('NDA exam matching matches real NDA PYQs and never leaks Secondary / Comman
   );
 });
 
+test('BARC Security, Sub-Inspector, Constable, and India Post MTS never cross-leak unrelated papers', () => {
+  const ibPaper = {
+    lc_exam_id: null,
+    title: 'Security Assistant/Executive Exam Paper',
+    exam_name: 'IB (Intelligence Bureau) Security Assistant',
+    source_file: 'PYPs_Security_Assistant_Fallback_Extracted_2.json',
+  };
+  assert.equal(matchesExamNameStrict(ibPaper, [{ name: 'Security', category: 'BARC' }]), false);
+  assert.equal(matchesExamNameStrict(ibPaper, ['Security']), false);
+  assert.equal(
+    matchesExamNameStrict({ lc_exam_id: null, title: 'BARC Security Officer PYQ', exam_name: 'BARC Security' }, [{ name: 'Security', category: 'BARC' }]),
+    true,
+  );
+
+  // Hyphenated "Sub-Inspector" must not split on "-" into "sub" and match "Sub Inspector" in RRB RPF
+  assert.equal(
+    matchesExamNameStrict(
+      { lc_exam_id: null, title: 'RRB NTPC Graduate Level', exam_name: 'RRB RPF Sub Inspector 10 YEARS PYQ PAPER 10' },
+      [{ name: 'Sub-Inspector', category: 'Police' }]
+    ),
+    false,
+  );
+
+  // Generic single post words ("Constable", "MTS") must not cross-leak across conducting bodies
+  assert.equal(
+    matchesExamNameStrict(
+      { lc_exam_id: null, title: 'SSC GD Constable', exam_name: 'Constable' },
+      [{ name: 'Constable', category: 'Police' }]
+    ),
+    false,
+  );
+  assert.equal(
+    matchesExamNameStrict(
+      { lc_exam_id: null, title: 'Delhi Police MTS', exam_name: 'SSC Delhi Police MTS Head Constable Exam' },
+      [{ name: 'MTS', category: 'India Post' }]
+    ),
+    false,
+  );
+});
+
+test('useExamContent.js and InteractiveQuiz.jsx enforce strict exam scoping with no random fallback', () => {
+  const hookSrc = read('src/hooks/useExamContent.js');
+  const iqSrc = read('src/components/InteractiveQuiz.jsx');
+
+  assert.doesNotMatch(hookSrc, /careerTrackKeyword/);
+  assert.match(hookSrc, /matchesExamNameStrict/);
+  assert.doesNotMatch(iqSrc, /attempt to fetch a general mock test from catalog/);
+});
+
 test('QuizCenter.jsx and PyqCenter.jsx enforce strict exam & user-defined scoping with no random fallback', () => {
   const quizSrc = read('src/pages/QuizCenter.jsx');
   const pyqSrc = read('src/pages/PyqCenter.jsx');

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { MIN_PLAYABLE_QUESTIONS } from '../lib/quizQuality';
 import { isResourceRegionCompatible } from '../lib/studyMaterialsAlign';
+import { matchesExamNameStrict } from '../lib/examScopeFilter';
 
 const TRACKABLE_CATEGORIES = ['Guide', 'Precis', 'PYQ'];
 
@@ -86,7 +87,7 @@ async function fetchMappedResources(examId) {
 // above didn't already have a real map row for (see its own comment);
 // quizzes always use this chain since lc_exam_quiz_map has never actually
 // been populated (0 rows as of 2026-09-17, see status_report.md).
-async function fetchResourcesFallback(examName, careerTrack) {
+async function fetchResourcesFallback(examName, careerTrack, examCategory = '') {
   let resData = await supabase
     .from('resources')
     .select(RESOURCE_LEAN_COLS)
@@ -101,16 +102,16 @@ async function fetchResourcesFallback(examName, careerTrack) {
       .ilike('exam_name', `%${escaped}%`)
       .eq('status', 'Published')
       .limit(50);
-  }
-
-  if ((!resData.data || resData.data.length === 0) && careerTrack) {
-    const fallbackTerm = careerTrackKeyword(examName, careerTrack);
-    resData = await supabase
-      .from('resources')
-      .select(RESOURCE_LEAN_COLS)
-      .ilike('exam_name', `%${fallbackTerm}%`)
-      .eq('status', 'Published')
-      .limit(50);
+    if (resData.data && resData.data.length > 0) {
+      // Prevent substring collisions (e.g. "NDA" matching "Secondary", "Security" matching "Security Assistant")
+      resData.data = resData.data.filter((r) => {
+        const cleanExam = String(r.exam_name || '').replace(/^\d+\.\s*/, '').trim();
+        return matchesExamNameStrict(
+          { lc_exam_id: null, exam_name: cleanExam, title: r.title },
+          [{ name: examName, category: examCategory }],
+        );
+      });
+    }
   }
 
   return resData.data || [];
@@ -234,15 +235,6 @@ async function fetchExamIntro(examId) {
   return null;
 }
 
-function careerTrackKeyword(examName, careerTrack) {
-  if (careerTrack === 'POLICE_CAPF') return 'Constable';
-  if (careerTrack === 'SSC') return 'SSC';
-  if (careerTrack === 'RAILWAYS') return 'RRB';
-  if (careerTrack === 'BANKING') return 'IBPS';
-  if (careerTrack === 'DEFENCE') return 'Defence';
-  return examName.split(' ')[0];
-}
-
 async function fetchQuizzesForExam(examName, careerTrack, legacyOrLcExamId, category = 'Mock Test') {
   // lc_exam_id / lc_exam_quiz_map.exam_id are uuid columns; a legacy "C-xxxx" exam id would make
   // Postgres reject the query (HTTP 400, 22P02). Resolve to the real lc_exams uuid first.
@@ -285,21 +277,18 @@ async function fetchQuizzesForExam(examName, careerTrack, legacyOrLcExamId, cate
     console.warn('lc_exam_quiz_map query error:', e);
   }
 
-  // 3. Legacy name matching -- ONLY for quizzes not linked to a specific exam, so a quiz linked to one exam
-  //    (e.g. West Bengal Police "Constable") can never show up under another exam that shares the name.
-  let quizData = await supabase.from('quizzes').select('*').is('lc_exam_id', null).eq('exam_name', examName).eq('category', category);
+  // 3. Strict matching ONLY for quizzes not linked to a specific exam (`lc_exam_id IS NULL`),
+  //    so generic or career-track names ("Defence", "Constable", "Security") never leak unrelated mocks.
+  const { data: unlinkedQuizzes } = await supabase
+    .from('quizzes')
+    .select('*')
+    .is('lc_exam_id', null)
+    .eq('category', category)
+    .gte('playable_questions', MIN_PLAYABLE_QUESTIONS);
 
-  if (!quizData.data || quizData.data.length === 0) {
-    const escaped = examName.replace(/[%_]/g, (c) => `\\${c}`);
-    quizData = await supabase.from('quizzes').select('*').is('lc_exam_id', null).ilike('exam_name', `%${escaped}%`).eq('category', category);
-  }
-
-  if ((!quizData.data || quizData.data.length === 0) && careerTrack) {
-    const fallbackTerm = careerTrackKeyword(examName, careerTrack);
-    quizData = await supabase.from('quizzes').select('*').is('lc_exam_id', null).ilike('exam_name', `%${fallbackTerm}%`).eq('category', category);
-  }
-
-  return quizData.data || [];
+  return (unlinkedQuizzes || []).filter((q) =>
+    matchesExamNameStrict(q, [{ name: examName, category: careerTrack }])
+  );
 }
 
 function groupByCategory(resources) {

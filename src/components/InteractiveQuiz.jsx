@@ -61,18 +61,6 @@ const InteractiveQuiz = () => {
           quizData = quizDataRes?.data || null;
         }
 
-        // If not found (e.g. non-UUID fallback string), attempt to fetch a general mock test from catalog
-        if (!quizData) {
-          const { data: fallbackList } = await supabase
-            .from('quizzes')
-            .select('*')
-            .eq('category', 'Mock Test')
-            .limit(1);
-          if (fallbackList && fallbackList.length > 0) {
-            quizData = fallbackList[0];
-          }
-        }
-
         if (!quizData) {
           setLoading(false);
           return;
@@ -472,6 +460,16 @@ const InteractiveQuiz = () => {
 
   const access = canTakeQuiz(effectiveTier, freeQuizUsed);
 
+  const handleExit = () => {
+    if (location.state?.from) {
+      navigate(location.state.from);
+    } else if (window.history?.state && typeof window.history.state.idx === 'number' && window.history.state.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate('/quiz-center');
+    }
+  };
+
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--ios-bg)' }}>
       <RefreshCw className="animate-spin" size={32} color="var(--ios-olive)" />
@@ -533,7 +531,7 @@ const InteractiveQuiz = () => {
               <PlayCircle size={16} /> Open Quiz Center
             </button>
             <button
-              onClick={() => navigate('/learning-center')}
+              onClick={handleExit}
               style={{
                 background: 'none',
                 border: 'none',
@@ -544,7 +542,7 @@ const InteractiveQuiz = () => {
                 cursor: 'pointer'
               }}
             >
-              Back to Learning Center
+              Back to Previous Page
             </button>
           </div>
         </div>
@@ -594,13 +592,13 @@ const InteractiveQuiz = () => {
               <Crown size={16} /> View Upgrade Options
             </button>
             <button 
-              onClick={() => navigate('/learning-center')} 
+              onClick={handleExit} 
               style={{
                 background: 'none', border: 'none', color: 'var(--c-ink-4, #64748b)', fontSize: '0.85rem', fontWeight: 600,
                 marginTop: '0.5rem', cursor: 'pointer'
               }}
             >
-              Back to Learning Center
+              Back to Previous Page
             </button>
           </div>
         </div>
@@ -618,23 +616,13 @@ const InteractiveQuiz = () => {
           <p style={{ color: 'var(--c-ink-4, #64748b)', fontSize: '0.95rem', marginBottom: '1.75rem', lineHeight: 1.5 }}>
             This mock test is being prepared. Its questions are still being reviewed, so it can't be attempted yet. Please check back soon.
           </p>
-          <button onClick={() => navigate('/learning-center')} className="btn-primary ios-pill" style={{ border: 'none', padding: '0.85rem 2rem', fontSize: '0.95rem', color: 'white', cursor: 'pointer' }}>
-            Back to Learning Center
+          <button onClick={handleExit} className="btn-primary ios-pill" style={{ border: 'none', padding: '0.85rem 2rem', fontSize: '0.95rem', color: 'white', cursor: 'pointer' }}>
+            Back to Previous Page
           </button>
         </div>
       </div>
     );
   }
-
-  const handleExit = () => {
-    if (location.state?.from) {
-      navigate(location.state.from);
-    } else if (window.history?.state && typeof window.history.state.idx === 'number' && window.history.state.idx > 0) {
-      navigate(-1);
-    } else {
-      navigate('/quiz-center');
-    }
-  };
 
   // Render view phase
   return (
