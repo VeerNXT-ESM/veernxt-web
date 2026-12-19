@@ -240,9 +240,10 @@ async function fetchQuizzesForExam(examName, careerTrack, legacyOrLcExamId, cate
   // Postgres reject the query (HTTP 400, 22P02). Resolve to the real lc_exams uuid first.
   const examId = await resolveLcExamUuid(legacyOrLcExamId);
 
-  // 1. Exact link: quizzes.lc_exam_id (set when the mock test was ingested from the exam's own Drive folder).
-  //    Quizzes with too few playable questions are held back until the content team fixes them.
+  // 1 & 2. Merge exact link (quizzes.lc_exam_id) AND explicit mapping (lc_exam_quiz_map).
+  //        Returning linked quizzes early would hide bridged mocks when an exam has both.
   if (examId) {
+    const mergedById = new Map();
     const linked = await supabase
       .from('quizzes')
       .select('*')
@@ -250,31 +251,33 @@ async function fetchQuizzesForExam(examName, careerTrack, legacyOrLcExamId, cate
       .eq('category', category)
       .gte('playable_questions', MIN_PLAYABLE_QUESTIONS)
       .order('title');
-    if (linked.data && linked.data.length > 0) return linked.data;
-  }
+    for (const q of linked.data || []) mergedById.set(q.id, q);
 
-  // 2. Explicit admin mapping: lc_exam_quiz_map.
-  try {
-    if (examId) {
+    try {
       const { data: mapRows } = await supabase
         .from('lc_exam_quiz_map')
         .select('quiz_id')
         .eq('exam_id', examId);
-      if (mapRows && mapRows.length > 0) {
-        const quizIds = mapRows.map((r) => r.quiz_id).filter(Boolean);
-        if (quizIds.length > 0) {
-          const { data: mappedQuizzes } = await supabase
-            .from('quizzes')
-            .select('*')
-            .in('id', quizIds);
-          if (mappedQuizzes && mappedQuizzes.length > 0) {
-            return mappedQuizzes;
-          }
-        }
+      const quizIds = (mapRows || []).map((r) => r.quiz_id).filter((id) => id && !mergedById.has(id));
+      if (quizIds.length > 0) {
+        const { data: mappedQuizzes } = await supabase
+          .from('quizzes')
+          .select('*')
+          .in('id', quizIds)
+          .eq('category', category)
+          .gte('playable_questions', MIN_PLAYABLE_QUESTIONS)
+          .order('title');
+        for (const q of mappedQuizzes || []) mergedById.set(q.id, q);
       }
+    } catch (e) {
+      console.warn('lc_exam_quiz_map query error:', e);
     }
-  } catch (e) {
-    console.warn('lc_exam_quiz_map query error:', e);
+
+    if (mergedById.size > 0) {
+      return [...mergedById.values()].sort((a, b) =>
+        String(a.title || '').localeCompare(String(b.title || ''), undefined, { numeric: true })
+      );
+    }
   }
 
   // 3. Strict matching ONLY for quizzes not linked to a specific exam (`lc_exam_id IS NULL`),
