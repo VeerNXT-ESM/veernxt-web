@@ -10,7 +10,7 @@
 
 import Joi from 'joi';
 import { createClient } from '@supabase/supabase-js';
-import { checkEligibility, normalizeState, inferState } from '../../backend/engine/eligibility.js';
+import { checkEligibility, normalizeState, inferState, getExamAgeRule, computeEffectiveMaxAge } from '../../backend/engine/eligibility.js';
 import { scoreExam } from '../../backend/engine/scoring.js';
 import { resolvePoints, buildIdempotencyKey } from '../../backend/points/pointsCatalog.js';
 
@@ -93,16 +93,18 @@ async function loadAllExams() {
       const raw = JSON.parse(fs.readFileSync(localPath, 'utf-8'));
       if (raw.exams && raw.exams.length > 0) {
         globalThis.__VEERNXT_EXAM_CACHE = raw.exams.map((row) => {
-          const inferredState = inferState(row.exam_name, row.conducting_body, row.state_ut);
+          const inferredState = row.state_ut || (row.level === 'central' ? null : inferState(row.exam_name, row.conducting_body, row.state_ut));
           let level = row.level || null;
           if (inferredState) {
-            const isUT = /delhi|chandigarh|lakshadweep|puducherry|andaman|ladakh|jammu/i.test(inferredState);
+            const isUT = /delhi|chandigarh|lakshadweep|puducherry|andaman|ladakh|jammu|dadra|daman/i.test(inferredState);
             level = isUT ? 'ut' : 'state';
           } else if (!level) {
             level = 'central';
           }
+          const normalizedTrack = row.canonical_track || canonicalizeExamTrack(row);
           return {
             ...row,
+            career_track: normalizedTrack,
             state_ut: inferredState,
             level,
             domicile_required: Boolean(inferredState) || Boolean(row.domicile_required),
@@ -137,25 +139,28 @@ async function loadAllExams() {
       from += pageSize;
     }
     globalThis.__VEERNXT_EXAM_CACHE = rows.map(row => {
-      const inferredState = inferState(row.exam_name, row.conducting_body, row.state_ut);
-      let level = row.metadata?.level || null;
+      const meta = row.metadata || {};
+      const inferredState = row.state_ut || (meta.level === 'central' ? null : inferState(row.exam_name, row.conducting_body, row.state_ut));
+      let level = meta.level || null;
       if (inferredState) {
-        const isUT = /delhi|chandigarh|lakshadweep|puducherry|andaman|ladakh|jammu/i.test(inferredState);
+        const isUT = /delhi|chandigarh|lakshadweep|puducherry|andaman|ladakh|jammu|dadra|daman/i.test(inferredState);
         level = isUT ? 'ut' : 'state';
       } else if (!level) {
         level = 'central';
       }
-      return {
-        ...(row.metadata || {}),
+      const merged = {
+        ...meta,
         exam_id: row.exam_id,
         exam_name: row.exam_name,
         conducting_body: row.conducting_body,
-        career_track: row.career_track,
+        career_track: meta.canonical_track || row.career_track,
         state_ut: inferredState,
-        website: row.base_url || row.metadata?.website || null,
+        website: row.base_url || meta.website || null,
         level,
-        domicile_required: Boolean(inferredState) || Boolean(row.is_state_specific) || Boolean(row.metadata?.domicile_required),
+        domicile_required: Boolean(inferredState) || Boolean(row.is_state_specific) || Boolean(meta.domicile_required),
       };
+      merged.career_track = meta.canonical_track || canonicalizeExamTrack(merged);
+      return merged;
     });
     console.log(`[recommend] Cached ${globalThis.__VEERNXT_EXAM_CACHE.length} exams from database.`);
     return globalThis.__VEERNXT_EXAM_CACHE;
@@ -186,8 +191,8 @@ async function fetchPreFilteredExams(profile) {
   const userState = normalizeState(profile.stateOfDomicile || '');
 
   const prefs = profile.careerPreferences || [];
-  const wantsStateOnly = prefs.some(p => /state/i.test(String(p))) && !prefs.some(p => /central/i.test(String(p)));
-  const wantsCentralOnly = prefs.some(p => /central/i.test(String(p))) && !prefs.some(p => /state/i.test(String(p)));
+  const wantsStateOnly = prefs.some(p => /\bstate\s*gov/i.test(String(p))) && !prefs.some(p => /\bcentral\s*gov/i.test(String(p)));
+  const wantsCentralOnly = prefs.some(p => /\bcentral\s*gov/i.test(String(p))) && !prefs.some(p => /\bstate\s*gov/i.test(String(p)));
 
   return allExams.filter(exam => {
     // 1. Qualification pre-filter: drop exams whose requirement exceeds user's level
@@ -198,16 +203,13 @@ async function fetchPreFilteredExams(profile) {
     if (isNonSHAPE1 && exam.physical_required) return false;
 
     // 3. Domicile pre-filter: State/UT exams are strictly for candidates from that state/UT.
-    // Even if relocation is "Anywhere in India", other states' exams (e.g. UP state exams for Kerala) are dropped.
-    const effectiveState = exam.state_ut || inferState(exam.exam_name, exam.conducting_body, null);
+    const effectiveState = exam.state_ut || (exam.level === 'central' ? null : inferState(exam.exam_name, exam.conducting_body, null));
     if (effectiveState) {
       if (normalizeState(effectiveState) !== userState) return false;
     }
 
-    // 4. Level preference pre-filter:
-    // If candidate chose State Govt only, exclude Central exams EXCEPT when relocation is 'Anywhere in India'
+    // 4. Explicit legacy level preference pre-filter
     if (wantsStateOnly && !wantsAnyState && exam.level === 'central') return false;
-    // If candidate specifically chose Central Government only, exclude State/UT exams
     if (wantsCentralOnly && (exam.level === 'state' || exam.level === 'ut')) return false;
 
     return true;
@@ -300,80 +302,169 @@ function matchesPreferredTrack(exam, preferredTracks = []) {
   return false;
 }
 
-function diversify(scored, topN, capPerTrack, preferredTracks = []) {
+// Canonical dedup key so near-identical DB rows (e.g. "WB TET (West Bengal TET)" vs "WB TET",
+// "West Bengal Police Constable" vs "WB Police Constable", or "WBPSC WB Police SI" vs
+// "West Bengal Police Sub-Inspector (SI)") never appear twice in recommendations.
+function canonicalExamDedupKey(exam) {
+  const baseName = String(exam?.exam_name || '')
+    .replace(/\([^)]*\)/g, ' ')
+    .toLowerCase()
+    .replace(/\bsub[\s-]*inspector\b/g, 'si')
+    .replace(/\b(west\s*bengal|uttar\s*pradesh|madhya\s*pradesh|himachal\s*pradesh|andhra\s*pradesh|arunachal\s*pradesh|tamil\s*nadu|jammu\s*&?\s*kashmir|maharashtra|rajasthan|karnataka|kerala|gujarat|haryana|punjab|bihar|odisha|jharkhand|chhattisgarh|uttarakhand|assam|telangana|goa|sikkim|tripura|manipur|mizoram|meghalaya|nagaland|delhi|chandigarh|ladakh|lakshadweep|puducherry)\b/g, ' ')
+    .replace(/\b(wbpsc|wbssc|wbhrb|wbprb|upsssc|uppsc|bpsc|rpsc|mpsc|tnpsc|kpsc|opsc|gpsc|hssc|hpsc|hppsc|ukpsc|jpsc|cgpsc|apsc|jkssb|jkpsc|dsssb|wb|up|mp|hp|ap|tn|jk|cg|uk|mh|rj|pb|hr|br|jh|gj|ka|kl|od|tr|mn|mz|ml|nl|ar|sk|ga|dl)\b/g, ' ')
+    .replace(/\b(exam|examination|recruitment|direct|posts?|level)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  const stateKey = normalizeState(exam?.state_ut || '');
+  return `${stateKey}::${baseName || String(exam?.exam_id || '')}`;
+}
+
+function deduplicateScored(scored) {
+  const seen = new Set();
+  const unique = [];
+  for (const row of scored) {
+    const key = canonicalExamDedupKey(row.exam);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(row);
+  }
+  return unique;
+}
+
+/**
+ * Picks up to `quota` exams from a single pool (central or state), preserving
+ * round-robin representation across `preferredTracks` first, then backfilling
+ * with per-track diversity caps, then unconstrained backfill up to `quota`.
+ */
+function pickFromPool(pool, quota, capPerTrack, preferredTracks = [], alreadyChosen = new Set()) {
+  if (quota <= 0 || pool.length === 0) return [];
   const out = [];
   const trackCounts = {};
-  const levelCap = Math.ceil(topN * 0.7);
-  const levelCounts = {};
   const hasPrefs = Array.isArray(preferredTracks) && preferredTracks.length > 0;
 
-  // Pass 1: Round-robin across each selected career track so every preference
-  // gets fair representation (instead of one high-scoring track taking all slots).
-  // When multiple preferences are selected (e.g. Agriculture + Metro + Private + Entrepreneurship),
-  // cap any single track in Pass 1 so one track (like METRO) never monopolizes all 10 slots.
+  // Pass 1: Round-robin across preferred tracks
   if (hasPrefs) {
-    const chosen = new Set();
     const pass1PerTrackCap = preferredTracks.length > 1
-      ? Math.max(3, Math.ceil(topN / preferredTracks.length))
-      : topN;
+      ? Math.max(2, Math.ceil(quota / preferredTracks.length))
+      : quota;
     const buckets = preferredTracks.map((pref) =>
-      scored.filter((row) => matchesPreferredTrack(row.exam, [pref]))
+      pool.filter((row) => matchesPreferredTrack(row.exam, [pref]))
     );
     let added = true;
-    while (out.length < topN && added) {
+    while (out.length < quota && added) {
       added = false;
       for (const bucket of buckets) {
         const nextRow = bucket.find((r) => {
-          if (chosen.has(r.exam.exam_id)) return false;
+          if (alreadyChosen.has(r.exam.exam_id)) return false;
           const canon = canonicalizeExamTrack(r.exam);
           return (trackCounts[canon] || 0) < pass1PerTrackCap;
         });
         if (nextRow) {
           out.push(nextRow);
-          chosen.add(nextRow.exam.exam_id);
-          const t = nextRow.exam.career_track;
+          alreadyChosen.add(nextRow.exam.exam_id);
           const canon = canonicalizeExamTrack(nextRow.exam);
-          const lvl = nextRow.exam.level || 'central';
-          trackCounts[t] = (trackCounts[t] || 0) + 1;
-          if (canon !== t) trackCounts[canon] = (trackCounts[canon] || 0) + 1;
-          levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
+          trackCounts[canon] = (trackCounts[canon] || 0) + 1;
           added = true;
-          if (out.length >= topN) break;
+          if (out.length >= quota) break;
         }
       }
     }
   }
 
-  // Pass 2 & 3: Fill remaining slots up to topN (10) from other eligible exams
-  // after all preferred-track exams have been placed first in Pass 1.
-  const backfillCap = topN;
-
-  // Pass 2: Fill remaining slots from other eligible exams up to backfillCap
-  if (out.length < backfillCap) {
-    const chosen = new Set(out.map(r => r.exam.exam_id));
-    for (const row of scored) {
-      if (chosen.has(row.exam.exam_id)) continue;
-      const t = row.exam.career_track;
-      const lvl = row.exam.level || 'central';
-      if ((trackCounts[t] || 0) >= capPerTrack) continue;
-      if ((levelCounts[lvl] || 0) >= levelCap) continue;
+  // Pass 2: Backfill from remaining pool with per-track cap
+  if (out.length < quota) {
+    for (const row of pool) {
+      if (alreadyChosen.has(row.exam.exam_id)) continue;
+      const canon = canonicalizeExamTrack(row.exam);
+      if ((trackCounts[canon] || 0) >= capPerTrack) continue;
       out.push(row);
-      trackCounts[t] = (trackCounts[t] || 0) + 1;
-      levelCounts[lvl] = (levelCounts[lvl] || 0) + 1;
-      if (out.length >= backfillCap) break;
+      alreadyChosen.add(row.exam.exam_id);
+      trackCounts[canon] = (trackCounts[canon] || 0) + 1;
+      if (out.length >= quota) break;
     }
   }
 
-  // Pass 3: Fill any still-remaining slots without level/track constraints
-  if (out.length < backfillCap) {
-    const chosen = new Set(out.map(r => r.exam.exam_id));
-    for (const row of scored) {
-      if (chosen.has(row.exam.exam_id)) continue;
+  // Pass 3: Unconstrained backfill within this pool
+  if (out.length < quota) {
+    for (const row of pool) {
+      if (alreadyChosen.has(row.exam.exam_id)) continue;
       out.push(row);
-      if (out.length >= backfillCap) break;
+      alreadyChosen.add(row.exam.exam_id);
+      if (out.length >= quota) break;
     }
   }
+
   return out;
+}
+
+function diversify(scored, topN, capPerTrack, preferredTracks = [], profile = null) {
+  const backfillCap = topN;
+  const uniqueScored = deduplicateScored(scored);
+
+  const centralPool = uniqueScored.filter((r) => (r.exam.level || 'central') === 'central');
+  const statePool = uniqueScored.filter((r) => r.exam.level === 'state' || r.exam.level === 'ut');
+
+  const prefs = profile?.careerPreferences || [];
+  const wantsCentralOnly = prefs.some(p => /\bcentral\s*gov/i.test(String(p))) && !prefs.some(p => /\bstate\s*gov/i.test(String(p)));
+  const wantsStateOnly = prefs.some(p => /\bstate\s*gov/i.test(String(p))) && !prefs.some(p => /\bcentral\s*gov/i.test(String(p)));
+  const relocation = profile?.relocation || 'Anywhere in India';
+  const isHomeStateOnly = (relocation === 'Home State' || relocation === 'Home District') && !wantsCentralOnly;
+
+  // Determine Central vs State/UT target split:
+  // - Explicit Central-only: 100% Central
+  // - Explicit State-only or "Home State" only: Home State first (backfill Central only if < topN eligible state exams)
+  // - Open to both Central & State ("Anywhere in India" / "Home State & Neighbors"): 50% Central / 50% State
+  let targetCentral;
+  let targetState;
+  if (wantsCentralOnly) {
+    targetCentral = backfillCap;
+    targetState = 0;
+  } else if (wantsStateOnly || isHomeStateOnly) {
+    targetState = backfillCap;
+    targetCentral = 0;
+  } else {
+    targetCentral = Math.ceil(backfillCap / 2);
+    targetState = Math.floor(backfillCap / 2);
+  }
+
+  const chosen = new Set();
+  const pickedCentral = pickFromPool(centralPool, targetCentral, capPerTrack, preferredTracks, chosen);
+  const pickedState = pickFromPool(statePool, targetState, capPerTrack, preferredTracks, chosen);
+
+  // If either side has fewer eligible exams than its quota, backfill remaining slots from the other side
+  const remainingSlots = backfillCap - (pickedCentral.length + pickedState.length);
+  if (remainingSlots > 0) {
+    if (pickedState.length < targetState && centralPool.length > pickedCentral.length) {
+      pickedCentral.push(...pickFromPool(centralPool, remainingSlots, capPerTrack, preferredTracks, chosen));
+    } else if (pickedCentral.length < targetCentral && statePool.length > pickedState.length) {
+      pickedState.push(...pickFromPool(statePool, remainingSlots, capPerTrack, preferredTracks, chosen));
+    } else if (pickedState.length < backfillCap && !wantsStateOnly && centralPool.length > pickedCentral.length) {
+      pickedCentral.push(...pickFromPool(centralPool, remainingSlots, capPerTrack, preferredTracks, chosen));
+    } else if (pickedCentral.length < backfillCap && !wantsCentralOnly && statePool.length > pickedState.length) {
+      pickedState.push(...pickFromPool(statePool, remainingSlots, capPerTrack, preferredTracks, chosen));
+    }
+  }
+
+  // Final ordering:
+  // - For Home State only: State exams first, followed by any Central backfill
+  // - For 50-50 Mix: interleave Central & State so both appear evenly across top ranks
+  if (isHomeStateOnly || wantsStateOnly) {
+    return [...pickedState, ...pickedCentral].slice(0, backfillCap);
+  }
+  if (wantsCentralOnly) {
+    return [...pickedCentral, ...pickedState].slice(0, backfillCap);
+  }
+
+  const interleaved = [];
+  const startWithState = pickedState.length > 0 && pickedCentral.length > 0 && (pickedState[0].score > pickedCentral[0].score);
+  const first = startWithState ? pickedState : pickedCentral;
+  const second = startWithState ? pickedCentral : pickedState;
+  const maxLen = Math.max(first.length, second.length);
+  for (let i = 0; i < maxLen && interleaved.length < backfillCap; i++) {
+    if (i < first.length && interleaved.length < backfillCap) interleaved.push(first[i]);
+    if (i < second.length && interleaved.length < backfillCap) interleaved.push(second[i]);
+  }
+  return interleaved;
 }
 
 export default async function handler(req, res) {
@@ -480,16 +571,21 @@ export default async function handler(req, res) {
       overall_match_score = topScores.reduce((a, b) => a + b, 0) / topScores.length;
     }
 
-    // 4. Diversify
-    const diversified = diversify(scored, topN, 4, priorityTracks);
+    // 4. Diversify (with 50-50 Central/State mix when open to both, and Home-State-first when Home State only)
+    const diversified = diversify(scored, topN, 4, priorityTracks, profile);
 
-    // 5. Resolve lc_exam_id for each recommendation via lc_exam_legacy_map.
-    // This allows the frontend to navigate to the correct Learning Center exam
-    // page and call set_primary_exam_target (which expects an lc_exams UUID).
+    // 5. Resolve lc_exam_id for each recommendation.
+    // Unified Supabase `exams` rows already use lc_exams UUIDs directly as exam_id.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     let lcExamIdMap = {};
-    if (supabaseAdmin && diversified.length > 0) {
+    for (const r of diversified) {
+      if (r.exam.exam_id && UUID_RE.test(r.exam.exam_id)) {
+        lcExamIdMap[r.exam.exam_id] = r.exam.exam_id;
+      }
+    }
+    const legacyIds = diversified.map(r => r.exam.exam_id).filter(id => id && !lcExamIdMap[id]);
+    if (supabaseAdmin && legacyIds.length > 0) {
       try {
-        const legacyIds = diversified.map(r => r.exam.exam_id).filter(Boolean);
         const { data: lcMaps } = await supabaseAdmin
           .from('lc_exam_legacy_map')
           .select('lc_exam_id, legacy_exam_id')
@@ -552,26 +648,36 @@ export default async function handler(req, res) {
       totalEligible: survivors.length,
       totalRejected: rejected.length,
       skillGaps: summariseSkillGaps(rejected, profile.highestQualification),
-      recommendations: diversified.map((r, i) => ({
-        rank: i + 1,
-        exam_id: r.exam.exam_id,
-        lc_exam_id: lcExamIdMap[r.exam.exam_id] || null,
-        exam_name: r.exam.exam_name,
-        conducting_body: r.exam.conducting_body,
-        level: r.exam.level,
-        state_ut: r.exam.state_ut,
-        career_track: r.exam.career_track,
-        website: r.exam.website,
-        score: Math.round(r.score * 10) / 10,
-        breakdown: r.breakdown,
-        eligibilityFlags: {
-          ex_servicemen_quota: r.exam.ex_servicemen_quota,
-          ncc_bonus: r.exam.ncc_bonus,
-          physical_required: r.exam.physical_required,
-          min_qualification: r.exam.min_qualification,
-          domicile_required: r.exam.domicile_required,
-        },
-      })),
+      recommendations: diversified.map((r, i) => {
+        const ageRule = getExamAgeRule(r.exam);
+        const effectiveMaxAge = ageRule && !ageRule.noUpperLimit
+          ? computeEffectiveMaxAge(profile, ageRule)
+          : null;
+        return {
+          rank: i + 1,
+          exam_id: r.exam.exam_id,
+          lc_exam_id: lcExamIdMap[r.exam.exam_id] || null,
+          exam_name: r.exam.exam_name,
+          conducting_body: r.exam.conducting_body,
+          level: r.exam.level,
+          state_ut: r.exam.state_ut,
+          career_track: r.exam.career_track,
+          website: r.exam.website,
+          score: Math.round(r.score * 10) / 10,
+          breakdown: r.breakdown,
+          eligibilityFlags: {
+            ex_servicemen_quota: r.exam.ex_servicemen_quota,
+            ncc_bonus: r.exam.ncc_bonus,
+            physical_required: r.exam.physical_required,
+            min_qualification: r.exam.min_qualification,
+            min_age: r.exam.min_age ?? ageRule?.min ?? null,
+            max_age: r.exam.no_upper_age_limit ? null : (r.exam.max_age ?? ageRule?.max ?? null),
+            no_upper_age_limit: Boolean(r.exam.no_upper_age_limit),
+            effective_max_age: effectiveMaxAge != null ? Math.floor(effectiveMaxAge) : null,
+            domicile_required: r.exam.domicile_required,
+          },
+        };
+      }),
     };
 
     // 6. Write securely to database if user is authenticated

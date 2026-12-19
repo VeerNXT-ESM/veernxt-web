@@ -6,7 +6,7 @@
 import * as W from './weights.js';
 import { PREF_MAP } from './preferenceMap.js';
 import { resolveTradeTracks } from './tradeMap.js';
-import { mapQual, QUAL_RANK } from './eligibility.js';
+import { mapQual, QUAL_RANK, normalizeState } from './eligibility.js';
 
 function add(breakdown, key, value) {
   if (!value) return;
@@ -145,7 +145,7 @@ export function scoreExam(profile, exam, options = {}) {
 
   // 6. Domicile match (home state)
   if (exam.state_ut && profile.stateOfDomicile &&
-      exam.state_ut.toLowerCase().trim() === profile.stateOfDomicile.toLowerCase().trim()) {
+      normalizeState(exam.state_ut) === normalizeState(profile.stateOfDomicile)) {
     add(breakdown, 'domicile_home', W.DOMICILE_MATCH_BONUS);
   }
 

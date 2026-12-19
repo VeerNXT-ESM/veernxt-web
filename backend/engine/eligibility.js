@@ -22,19 +22,38 @@ export function checkEligibility(profile, exam) {
   const reasons = [];
 
   // ---- Qualification gate ----
-  if (exam.min_qualification) {
-    const need = QUAL_RANK[exam.min_qualification] || 0;
+  const minQual = exam.min_qualification || exam.metadata?.min_qualification || null;
+  if (minQual) {
+    const need = QUAL_RANK[minQual] || 0;
     const have = QUAL_RANK[mapQual(profile.highestQualification)] || 0;
     if (need && have < need) {
-      reasons.push(`needs ${exam.min_qualification}, Agniveer has ${profile.highestQualification}`);
+      reasons.push(`needs ${minQual}, candidate has ${profile.highestQualification}`);
+    }
+  }
+
+  // ---- Gender gate ----
+  const genderReq = exam.gender_restriction || exam.metadata?.gender_restriction || null;
+  if (genderReq && profile.gender) {
+    const uGender = String(profile.gender).trim().toLowerCase();
+    const rGender = String(genderReq).trim().toLowerCase();
+    if ((rGender === 'male' && uGender === 'female') || (rGender === 'female' && uGender === 'male')) {
+      reasons.push(`restricted to ${genderReq} candidates only`);
+    }
+  }
+
+  // ---- Marital status gate ----
+  const maritalReq = exam.marital_restriction || exam.metadata?.marital_restriction || null;
+  if (maritalReq && profile.maritalStatus) {
+    if (String(maritalReq).toLowerCase() === 'single' && String(profile.maritalStatus).toLowerCase() === 'married') {
+      reasons.push('unmarried candidates only');
     }
   }
 
   // ---- Domicile gate (state/UT exams only) ----
   // State/UT exams are strictly for candidates from that state/UT.
-  // Even if candidate chooses "Anywhere in India", other states' exams (e.g. UP state exams for Kerala)
+  // Even if candidate chooses "Anywhere in India", other states' exams (e.g. UP state exams for West Bengal)
   // are never recommended; instead, "Anywhere in India" unlocks All-India Central Government exams.
-  const effectiveState = exam.state_ut || inferState(exam.exam_name, exam.conducting_body, null);
+  const effectiveState = exam.state_ut || (exam.level === 'central' ? null : inferState(exam.exam_name, exam.conducting_body, null));
   if (effectiveState) {
     if (!profile.stateOfDomicile) {
       reasons.push('state of domicile missing');
@@ -43,18 +62,15 @@ export function checkEligibility(profile, exam) {
     }
   }
 
-  // ---- Career Preference Level gate (State vs Central Govt) ----
+  // ---- Career Preference Level gate (explicit legacy 'State Government' / 'Central Government' strings only) ----
   if (Array.isArray(profile.careerPreferences) && profile.careerPreferences.length > 0) {
-    const wantsState = profile.careerPreferences.some(p => /state/i.test(String(p)));
-    const wantsCentral = profile.careerPreferences.some(p => /central/i.test(String(p)));
+    const wantsState = profile.careerPreferences.some(p => /\bstate\s*gov/i.test(String(p)));
+    const wantsCentral = profile.careerPreferences.some(p => /\bcentral\s*gov/i.test(String(p)));
     const isAnywhereInIndia = profile.relocation === 'Anywhere in India';
-    
-    // User chose ONLY State Government (not Central).
-    // EXCEPTION: If relocation is 'Anywhere in India', Central exams are AUTOMATICALLY unlocked!
+
     if (wantsState && !wantsCentral && !isAnywhereInIndia && exam.level === 'central') {
       reasons.push('candidate preferred State Government only; Central exam skipped');
     }
-    // User explicitly chose ONLY Central Government (not State)
     if (wantsCentral && !wantsState && (exam.level === 'state' || exam.level === 'ut')) {
       reasons.push('candidate preferred Central Government only; State/UT exam skipped');
     }
@@ -71,17 +87,19 @@ export function checkEligibility(profile, exam) {
     }
   }
 
-  // ---- Age gate (exam upper/lower age limits with ESM / CAPF / Agniveer / category relaxations) ----
+  // ---- Age gate (exact intro-extracted min/max + service-phase & category relaxations) ----
   const age = ageYears(profile.dateOfBirth);
   if (age !== null) {
     const rule = getExamAgeRule(exam);
     if (rule) {
-      const effectiveMax = computeEffectiveMaxAge(profile, rule);
-      if (rule.min && age < rule.min - 0.5) {
+      if (rule.min && age < rule.min - 0.25) {
         reasons.push(`age ${Math.floor(age)} below minimum ${rule.min}`);
       }
-      if (effectiveMax !== null && age > effectiveMax) {
-        reasons.push(`age ${Math.floor(age)} exceeds maximum eligible age ${Math.floor(effectiveMax)}`);
+      if (!rule.noUpperLimit) {
+        const effectiveMax = computeEffectiveMaxAge(profile, rule);
+        if (effectiveMax !== null && age > effectiveMax) {
+          reasons.push(`age ${Math.floor(age)} exceeds maximum eligible age ${Math.floor(effectiveMax)}`);
+        }
       }
     }
   }
@@ -98,15 +116,36 @@ function parseServiceYears(profile) {
 }
 
 export function getExamAgeRule(exam) {
-  const explicitMax = Number(exam.max_age ?? exam.age_max);
-  const explicitMin = Number(exam.min_age ?? exam.age_min);
+  const ar = exam.age_relaxation || exam.metadata?.age_relaxation || null;
+  const noUpper = Boolean(exam.no_upper_age_limit || exam.metadata?.no_upper_age_limit);
+  const explicitMin = Number(exam.min_age ?? exam.age_min ?? exam.metadata?.min_age);
+  const explicitMax = Number(exam.max_age ?? exam.age_max ?? exam.metadata?.max_age);
+
+  // 1. Structured intro-extracted rule (authoritative DB data from each exam's individual intro)
+  if (noUpper) {
+    return {
+      min: Number.isFinite(explicitMin) && explicitMin > 0 ? explicitMin : 18,
+      max: null,
+      noUpperLimit: true,
+      structured: ar || null,
+    };
+  }
   if (Number.isFinite(explicitMax) && explicitMax > 0) {
     return {
       min: Number.isFinite(explicitMin) && explicitMin > 0 ? explicitMin : 18,
       max: explicitMax,
-      esmMode: 'groupC',
-      cap: 50,
-      catRelax: true,
+      noUpperLimit: false,
+      structured: ar || null,
+      esmMode: ar?.esm_mode || 'service_plus_3',
+      esmFixedYears: ar?.esm_fixed_years ?? null,
+      cap: ar?.esm_max_cap ?? 50,
+      exCapfMode: ar?.ex_capf_mode || 'none',
+      exCapfYears: ar?.ex_capf_years ?? 0,
+      agniveerRelax: ar?.agniveer_years ?? 0,
+      catRelax: ar ? !ar.no_relaxation : true,
+      obcRelax: ar?.obc ?? 3,
+      scStRelax: ar?.sc_st ?? 5,
+      pwbdRelax: ar?.pwbd ?? 10,
     };
   }
 
@@ -115,97 +154,76 @@ export function getExamAgeRule(exam) {
   const track = String(exam.career_track || '').toUpperCase();
   const hay = `${name} ${body}`;
 
-  // 1. Strict cadet / fresh-entry Defence exams (no ESM relaxation)
+  // Fallback heuristics only for ad-hoc exam records without synced DB age fields
   if (/\bnda\b|national defence academy|\btes\b|technical entry scheme|10\+2 b\.?tech/i.test(name)) {
-    return { min: 16.5, max: 19.5, esmMode: 'none', catRelax: false };
+    return { min: 16.5, max: 19.5, esmMode: 'none', exCapfMode: 'none', catRelax: false };
   }
   if (/\bagniveer\b/i.test(name)) {
-    return { min: 17.5, max: 21, esmMode: 'none', catRelax: false };
+    return { min: 17.5, max: 21, esmMode: 'none', exCapfMode: 'none', catRelax: false };
   }
   if (/\bcds\b|combined defence services/i.test(name)) {
-    return { min: 19, max: 25, esmMode: 'none', catRelax: false };
+    return { min: 19, max: 25, esmMode: 'none', exCapfMode: 'none', catRelax: false };
   }
   if (/\bafcat\b|air force common admission/i.test(name)) {
-    return { min: 20, max: 26, esmMode: 'none', catRelax: false };
+    return { min: 20, max: 26, esmMode: 'none', exCapfMode: 'none', catRelax: false };
   }
   if (/\b(tgc|ssc\s*tech|jag|judge advocate)\b/i.test(name)) {
-    return { min: 20, max: 27, esmMode: 'none', catRelax: false };
+    return { min: 20, max: 27, esmMode: 'none', exCapfMode: 'none', catRelax: false };
   }
-
-  // 2. UPSC CAPF (Assistant Commandant) — Group A gazetted (20-25, max +5 ESM/Govt)
   if ((/\bcapf\b|central armed police/i.test(name)) && !/constable|\bgd\b|head constable|tradesman/i.test(name)) {
-    return { min: 20, max: 25, esmMode: 'groupA', catRelax: true };
+    return { min: 20, max: 25, esmMode: 'fixed', esmFixedYears: 5, exCapfMode: 'none', catRelax: true };
   }
-
-  // 3. UPSC Civil Services / CSE / IFS / IES / ESE
   if (/union public service|upsc/i.test(body) || /\b(civil services|ias|ips|ifs|ese|ies)\b/i.test(name)) {
-    return { min: 21, max: 32, esmMode: 'groupA', catRelax: true };
+    return { min: 21, max: 32, esmMode: 'fixed', esmFixedYears: 5, exCapfMode: 'none', catRelax: true };
   }
-
-  // 4. SSC GD Constable / CAPF Constable / Assam Rifles
   if (/ssc\s*gd|\bgd\s*constable\b|rifleman|capf.*constable/i.test(name)) {
-    return { min: 18, max: 23, esmMode: 'groupC', agniveerRelax: 5, cap: 50, catRelax: true };
+    return { min: 18, max: 23, esmMode: 'service_plus_3', agniveerRelax: 5, exCapfMode: 'none', cap: 50, catRelax: true };
   }
-
-  // 5. SSC CPO (SI in Delhi Police & CAPF)
   if (/ssc\s*cpo|\bcpo\b/i.test(name)) {
-    return { min: 20, max: 25, esmMode: 'groupC', cap: 50, catRelax: true };
+    return { min: 20, max: 25, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 50, catRelax: true };
   }
-
-  // 6. SSC CHSL / MTS / Havaldar
   if (/chsl|\bmts\b|havaldar/i.test(name)) {
-    return { min: 18, max: 27, esmMode: 'groupC', cap: 50, catRelax: true };
+    return { min: 18, max: 27, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 50, catRelax: true };
   }
-
-  // 7. SSC CGL / JE / Stenographer
   if (/cgl|stenographer|selection post/i.test(name) || /staff selection commission/i.test(body)) {
-    return { min: 18, max: 30, esmMode: 'groupC', cap: 50, catRelax: true };
+    return { min: 18, max: 30, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 50, catRelax: true };
   }
-
-  // 8. Banking / Insurance / Regulatory Officer posts (PO, Grade A/B, SO, AAO, Manager)
-  if (
-    track === 'BANKING' ||
-    /\b(ibps|sbi|rbi|nabard|sebi|sidbi|lic|niacl|gic|bank)\b/i.test(hay)
-  ) {
+  if (track === 'BANKING' || /\b(ibps|sbi|rbi|nabard|sebi|sidbi|lic|niacl|gic|bank)\b/i.test(hay)) {
     if (/\b(po|probationary|grade\s*[ab]|scale\s*[i12]|specialist|so|aao|ado|officer|manager)\b/i.test(name)) {
-      return { min: 20, max: 30, esmMode: 'groupA', catRelax: true };
+      return { min: 20, max: 30, esmMode: 'fixed', esmFixedYears: 5, exCapfMode: 'none', catRelax: true };
     }
-    return { min: 18, max: 28, esmMode: 'groupC', cap: 50, catRelax: true };
+    return { min: 18, max: 28, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 50, catRelax: true };
   }
-
-  // 9. Railways (RRB / RPF)
   if (track === 'RAILWAYS' || /\b(rrb|rrc|rpf|railway)\b/i.test(hay)) {
     if (/\brpf\b/i.test(name)) {
-      return { min: 18, max: 28, esmMode: 'groupC', cap: 50, catRelax: true };
+      return { min: 18, max: 28, esmMode: 'service_plus_3', agniveerRelax: 5, exCapfMode: 'none', cap: 50, catRelax: true };
     }
-    return { min: 18, max: 33, esmMode: 'groupC', cap: 50, catRelax: true };
+    return { min: 18, max: 33, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 50, catRelax: true };
   }
-
-  // 10. State Police Constable / SI
   if (track === 'POLICE_CAPF' || /\b(police|constable|sub[\s-]*inspector|si|jail|warder)\b/i.test(name)) {
-    return { min: 18, max: 28, esmMode: 'groupC', cap: 45, catRelax: true };
+    return { min: 18, max: 28, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 45, catRelax: true };
   }
-
-  // 11. State PSC / PCS / Civil Services
   if (/\b(psc|pcs|civil service|ras|kas|wbcs|uppcs|bpsc|mpsc|tnpsc|appsc|tspsc|kpsc|opsc|gpsc|hpsc|hppsc|ukpsc|jpsc|cgpsc|apsc)\b/i.test(hay)) {
-    return { min: 21, max: 38, esmMode: 'groupA', catRelax: true };
+    return { min: 21, max: 38, esmMode: 'fixed', esmFixedYears: 5, exCapfMode: 'none', catRelax: true };
   }
-
-  // 12. Default general government / PSU / administrative / teaching exams
-  return { min: 18, max: 35, esmMode: 'groupC', cap: 50, catRelax: true };
+  return { min: 18, max: 35, esmMode: 'service_plus_3', exCapfMode: 'none', cap: 50, catRelax: true };
 }
 
 export function computeEffectiveMaxAge(profile, rule) {
-  if (!rule || !rule.max) return null;
-  if (rule.esmMode === 'none') return rule.max;
+  if (!rule || rule.noUpperLimit || !rule.max) return null;
+
+  // Strict no-relaxation exams (NDA, CDS, AFCAT, Agniveer, etc.)
+  if (rule.structured?.no_relaxation === true || (rule.esmMode === 'none' && rule.catRelax === false)) {
+    return rule.max;
+  }
 
   const cat = String(profile.category || 'General').toUpperCase();
   let catRelax = 0;
-  if (rule.catRelax) {
-    if (cat === 'OBC') catRelax = 3;
-    else if (cat === 'SC' || cat === 'ST') catRelax = 5;
+  if (rule.catRelax !== false) {
+    if (cat === 'OBC') catRelax = rule.obcRelax ?? 3;
+    else if (cat === 'SC' || cat === 'ST') catRelax = rule.scStRelax ?? 5;
     if (String(profile.disabilityStatus || '').toLowerCase() === 'yes') {
-      catRelax += 10;
+      catRelax += (rule.pwbdRelax ?? 10);
     }
   }
 
@@ -213,27 +231,39 @@ export function computeEffectiveMaxAge(profile, rule) {
   const isAgniveer = phase.includes('agniveer');
   const isCapf = phase.includes('capf') || phase.includes('paramilitary');
   const isArmedForcesEsm = !isAgniveer && !isCapf && (
-    phase.includes('esm') || phase.includes('ex-servicemen') || phase.includes('retired') || phase.includes('discharged') || phase === ''
+    phase.includes('esm') || phase.includes('ex-servicemen') || phase.includes('serving') || phase.includes('retired') || phase.includes('discharged') || phase === ''
   );
 
-  if (rule.esmMode === 'groupA') {
-    const svcRelax = (isArmedForcesEsm || isCapf) ? 5 : 0;
-    return rule.max + svcRelax + catRelax;
+  // Ex-CAPF: per GoI MHA rules & exam intros, Ex-CAPF get NO ESM relaxation unless explicitly granted
+  if (isCapf) {
+    const capfBonus = rule.exCapfMode === 'fixed' ? (rule.exCapfYears || 0) : 0;
+    return rule.max + capfBonus + catRelax;
   }
 
-  // Group C / D posts
-  if (isArmedForcesEsm) {
-    const svcYrs = parseServiceYears(profile);
-    const cap = (rule.cap || 50) + (catRelax > 0 ? Math.min(catRelax, 5) : 0);
-    return Math.min(rule.max + svcYrs + 3 + catRelax, cap);
-  }
-  if (isCapf) {
-    const cap = (rule.cap || 45) + (catRelax > 0 ? Math.min(catRelax, 5) : 0);
-    return Math.min(rule.max + 5 + catRelax, cap);
-  }
+  // Agniveer: only gets Agniveer relaxation where the exam grants it (e.g., CAPF/Police/RPF)
   if (isAgniveer) {
-    return rule.max + (rule.agniveerRelax || 3) + catRelax;
+    const agniBonus = rule.agniveerRelax || 0;
+    return rule.max + agniBonus + catRelax;
   }
+
+  // Armed Forces Ex-Servicemen (ESM)
+  if (isArmedForcesEsm) {
+    const mode = rule.esmMode || 'service_plus_3';
+    if (mode === 'none') {
+      return rule.max + catRelax;
+    }
+    if (mode === 'fixed' || mode === 'groupA') {
+      const yrs = rule.esmFixedYears ?? 5;
+      const raw = rule.max + yrs + catRelax;
+      return rule.structured?.esm_max_cap ? Math.min(raw, rule.structured.esm_max_cap + (catRelax > 0 ? Math.min(catRelax, 5) : 0)) : raw;
+    }
+    const svcYrs = parseServiceYears(profile);
+    const extra = mode === 'service_plus_5' ? 5 : 3;
+    const baseCap = rule.cap || 50;
+    const cap = baseCap + (catRelax > 0 ? Math.min(catRelax, 5) : 0);
+    return Math.min(rule.max + svcYrs + extra + catRelax, cap);
+  }
+
   return rule.max + catRelax;
 }
 
